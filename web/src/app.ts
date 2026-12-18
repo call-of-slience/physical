@@ -1,0 +1,401 @@
+import type { ProblemDraft, SolvedProblem, ParseResult, SolveResult } from '../../shared/contracts';
+import { projectileExample } from '../../shared/projectile-example';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+let drafts: ProblemDraft[] = [];
+let current: SolvedProblem | null = null;
+let reviewDraft: ProblemDraft | null = null;
+let originalDraft: ProblemDraft | null = null;
+let deferredPrompt: any = null;
+let isOfflineExample = false;
+
+function show(section: 'input' | 'select' | 'review' | 'result') {
+  for (const id of ['input', 'select', 'review', 'result'] as const) {
+    $<HTMLElement>(id).hidden = id !== section;
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setBusy(busy: boolean, message = '正在识别题目…') {
+  const status = $('status');
+  status.hidden = !busy;
+  status.textContent = busy ? message : '';
+}
+
+function setError(message: string) {
+  const el = $('error');
+  el.hidden = false;
+  el.textContent = message;
+}
+
+function clearError() {
+  const el = $('error');
+  el.hidden = true;
+  el.textContent = '';
+}
+
+async function parseText(text: string) {
+  clearError();
+  setBusy(true);
+  try {
+    const response = await fetch('/api/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const result = await response.json() as ParseResult;
+        if (!result.ok) detail = `${result.error.code}：${result.error.message}`;
+      } catch {}
+      throw new Error(detail || `HTTP ${response.status}：解析服务返回失败`);
+    }
+    const result = await response.json() as ParseResult;
+    if (!result.ok) {
+      setError(`识别失败 ${result.error.code}：${result.error.message}`);
+      setBusy(false);
+      return;
+    }
+    drafts = result.drafts;
+  } catch (error) {
+    setError(error instanceof TypeError
+      ? '连接失败：无法连接解析服务，请检查网络后重试。'
+      : `识别失败：${error instanceof Error ? error.message : '解析服务不可用'}。请重试。`);
+    setBusy(false);
+    return;
+  }
+  setBusy(false);
+  openDraftSelection();
+}
+
+async function parsePhoto(file: File) {
+  clearError();
+  setBusy(true, '正在读取照片…');
+  try {
+    const form = new FormData();
+    form.append('photo', file);
+    const response = await fetch('/api/parse', { method: 'POST', body: form });
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const result = await response.json() as ParseResult;
+        if (!result.ok) detail = `${result.error.code}：${result.error.message}`;
+      } catch {}
+      throw new Error(detail || `HTTP ${response.status}：解析服务返回失败`);
+    }
+    const result = await response.json() as ParseResult;
+    if (!result.ok) {
+      setError(`识别失败 ${result.error.code}：${result.error.message}`);
+      setBusy(false);
+      return;
+    }
+    drafts = result.drafts;
+  } catch (error) {
+    setError(error instanceof TypeError
+      ? '连接失败：无法连接解析服务，请检查网络后重试。'
+      : `识别失败：${error instanceof Error ? error.message : '照片解析服务不可用'}。请重试。`);
+    setBusy(false);
+    return;
+  }
+  setBusy(false);
+  openDraftSelection();
+}
+
+function openDraftSelection() {
+  const list = $('draft-list');
+  list.innerHTML = '';
+  drafts.forEach((draft, index) => {
+    const article = document.createElement('article');
+    article.className = 'draft';
+    article.innerHTML = `<div><p class="kicker">题目 ${index + 1}</p><h2>${escapeHtml(draft.topic === 'horizontal-projectile' ? '平抛运动' : '待核对题目')}</h2><p>${escapeHtml(draft.statement)}</p></div><button class="primary" type="button">选择这题</button>`;
+    article.querySelector('button')?.addEventListener('click', () => openReview(draft));
+    list.append(article);
+  });
+  show('select');
+  $('select-title').focus();
+}
+
+function openReview(draft: ProblemDraft) {
+  reviewDraft = structuredClone(draft);
+  $('review-statement').value = draft.statement;
+  const warning = $('warnings');
+  warning.hidden = draft.warnings.length === 0;
+  warning.innerHTML = draft.warnings.map(item => `<p>提示：${escapeHtml(item)}</p>`).join('');
+  const questionWrap = $('questions');
+  questionWrap.hidden = false;
+  questionWrap.innerHTML = `<label>题目选项（可多选）</label>${draft.questions.map((question, index) => `<label class="check"><input type="checkbox" checked data-question="${escapeHtml(question)}"><span>${escapeHtml(question)}</span></label>`).join('')}`;
+  const params = $('review-parameters');
+  params.innerHTML = Object.entries(draft.parameters).map(([key, quantity]) => `
+    <label>${labelFor(key)}<span class="number-field"><input type="number" step="any" value="${quantity.value}" data-param="${key}"><span>${escapeHtml(quantity.unit)}</span></span></label>
+  `).join('');
+  show('review');
+  $('review-title').focus();
+}
+
+function labelFor(key: string) {
+  return ({ height: '高度', speed: '初速度', gravity: '重力加速度', mass: '质量', charge: '电荷量', field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: '入射角' } as Record<string, string>)[key] ?? key;
+}
+
+$<HTMLFormElement>('text-form').addEventListener('submit', event => {
+  event.preventDefault();
+  void parseText($<HTMLTextAreaElement>('statement').value);
+});
+
+$<HTMLButtonElement>('camera-button').addEventListener('click', () => $('camera').click());
+$<HTMLButtonElement>('file-button').addEventListener('click', () => $('file').click());
+$<HTMLInputElement>('camera').addEventListener('change', event => {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) void parsePhoto(file);
+});
+$<HTMLInputElement>('file').addEventListener('change', event => {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) void parsePhoto(file);
+});
+$<HTMLButtonElement>('example').addEventListener('click', () => openOfflineExample());
+
+$<HTMLFormElement>('review-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!reviewDraft) return;
+  const draft = structuredClone(reviewDraft);
+  draft.statement = $('review-statement').value;
+  draft.questions = [...document.querySelectorAll<HTMLInputElement>('#questions input:checked')].map(input => input.dataset.question ?? '');
+  document.querySelectorAll<HTMLInputElement>('#review-parameters input[data-param]').forEach(input => {
+    const quantity = draft.parameters[input.dataset.param ?? ''];
+    if (quantity) quantity.value = Number(input.value);
+  });
+  void solve(draft);
+});
+
+$<HTMLButtonElement>('review-back').addEventListener('click', () => show('select'));
+
+async function solve(draft: ProblemDraft) {
+  clearError();
+  setBusy(true, '正在求解并生成场景…');
+  try {
+    const response = await fetch('/api/solve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(draft),
+    });
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const result = await response.json() as SolveResult;
+        if (!result.ok) detail = `${result.error.code}：${result.error.message}`;
+      } catch {}
+      throw new Error(detail || `HTTP ${response.status}：求解服务返回失败`);
+    }
+    const result = await response.json() as SolveResult;
+    if (!result.ok) {
+      setError(`求解失败 ${result.error.code}：${result.error.message}。题目已保留，可修改后重试。`);
+      setBusy(false);
+      show('review');
+      return;
+    }
+    openResult(result.solution, false, current === null);
+  } catch (error) {
+    setError(error instanceof TypeError
+      ? '连接失败：无法连接求解服务，请检查网络后重试。题目已保留。'
+      : `求解失败：${error instanceof Error ? error.message : '求解服务不可用'}。题目已保留，可重试。`);
+    setBusy(false);
+    show('review');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function openOfflineExample() {
+  openResult(structuredClone(projectileExample), true, true);
+}
+
+function solveOfflineExample(draft: ProblemDraft) {
+  clearError();
+  const solution = structuredClone(projectileExample);
+  solution.draft = structuredClone(draft);
+  const h = draft.parameters.height?.value ?? 20;
+  const v = draft.parameters.speed?.value ?? 10;
+  const g = draft.parameters.gravity?.value ?? 10;
+  if (!(h > 0 && v >= 0 && g > 0)) {
+    setError('离线示例参数无效：高度和重力加速度必须大于 0，初速度不能为负。');
+    return;
+  }
+  const time = Math.sqrt(2 * h / g);
+  const range = v * time;
+  solution.answers = [
+    { label: '落地时间', quantity: { value: Number(time.toFixed(2)), unit: 's' } },
+    { label: '水平射程', quantity: { value: Number(range.toFixed(2)), unit: 'm' } },
+  ];
+  solution.steps = [
+    { id: 'fall', title: '求落地时间', explanation: '初始竖直速度为零，代入高度和重力加速度。', formula: `t = √(2h/g) = ${formatNumber(time)} s`, seriesIds: ['ground'] },
+    { id: 'range', title: '求水平射程', explanation: '将水平速度乘以落地时间。', formula: `x = v₀t = ${formatNumber(range)} m`, seriesIds: ['trajectory'] },
+  ];
+  solution.scene.series = [
+    { id: 'ground', label: '地面', kind: 'guide', points: [{ x: 0, y: 0 }, { x: range, y: 0 }] },
+    { id: 'trajectory', label: '小球轨迹', kind: 'trajectory', points: Array.from({ length: 21 }, (_, i) => {
+      const t = time * i / 20;
+      return { x: v * t, y: h - 0.5 * g * t * t, t };
+    }) },
+  ];
+  openResult(solution, true, false);
+}
+
+function openResult(solution: SolvedProblem, offlineExample = false, resetOriginal = false) {
+  current = solution;
+  if (resetOriginal || !originalDraft) originalDraft = structuredClone(solution.draft);
+  isOfflineExample = offlineExample;
+  $('result-topic').textContent = topicLabel(solution.draft.topic);
+  $('result-statement').textContent = solution.draft.statement;
+  $('answers').innerHTML = solution.answers.map(answer => `<article><p>${escapeHtml(answer.label)}</p><strong>${formatNumber(answer.quantity.value)} <small>${escapeHtml(answer.quantity.unit)}</small></strong></article>`).join('');
+  renderSteps(solution);
+  renderPlot(solution);
+  renderControls(solution);
+  show('result');
+  $('result-title').focus();
+}
+
+function topicLabel(topic: string) {
+  return ({ 'horizontal-projectile': '平抛运动', 'uniform-magnetic-field': '匀强磁场', 'plane-refraction': '平面折射', unknown: '待确认题目' } as Record<string, string>)[topic] ?? '物理题';
+}
+
+function renderSteps(solution: SolvedProblem) {
+  const wrap = $('steps');
+  wrap.innerHTML = '';
+  solution.steps.forEach((step, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'step';
+    button.innerHTML = `<span class="step-index">${index + 1}</span><span><strong>${escapeHtml(step.title)}</strong><span>${escapeHtml(step.explanation)}</span>${step.formula ? `<code>${escapeHtml(step.formula)}</code>` : ''}</span>`;
+    button.addEventListener('click', () => highlightSeries(step.seriesIds));
+    wrap.append(button);
+  });
+}
+
+function renderPlot(solution: SolvedProblem) {
+  const plot = $('plot');
+  plot.innerHTML = '';
+  const width = 680;
+  const height = 320;
+  const padding = { left: 48, right: 18, top: 18, bottom: 42 };
+  const xs = solution.scene.series.flatMap(s => s.points.map(p => p.x));
+  const ys = solution.scene.series.flatMap(s => s.points.map(p => p.y));
+  const minX = Math.min(0, ...xs);
+  const maxX = Math.max(1, ...xs);
+  const minY = Math.min(0, ...ys);
+  const maxY = Math.max(1, ...ys);
+  const sx = (x: number) => padding.left + (x - minX) / (maxX - minX) * (width - padding.left - padding.right);
+  const sy = (y: number) => height - padding.bottom - (y - minY) / (maxY - minY) * (height - padding.top - padding.bottom);
+  const grid = [0, .25, .5, .75, 1].map(v => {
+    const x = padding.left + v * (width - padding.left - padding.right);
+    const y = height - padding.bottom - v * (height - padding.top - padding.bottom);
+    return `<line x1="${x}" y1="${padding.top}" x2="${x}" y2="${height - padding.bottom}" class="grid"/><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" class="grid"/>`;
+  }).join('');
+  const lines = solution.scene.series.map(series => {
+    const d = series.points.map((p, i) => `${i ? 'L' : 'M'} ${sx(p.x)} ${sy(p.y)}`).join(' ');
+    return `<path data-series="${series.id}" d="${d}" class="series ${series.kind}"/>`;
+  }).join('');
+  plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(solution.scene.xLabel)}与${escapeHtml(solution.scene.yLabel)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" class="axis">${escapeHtml(solution.scene.xLabel)}（${escapeHtml(solution.scene.unit)}）</text><text x="12" y="20" class="axis">${escapeHtml(solution.scene.yLabel)}</text></svg>`;
+  $('legend').innerHTML = solution.scene.series.map(series => `<li><button type="button" data-legend="${series.id}"><span class="swatch ${series.kind}"></span>${escapeHtml(series.label)}</button></li>`).join('');
+  document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => button.addEventListener('click', () => highlightSeries([button.dataset.legend ?? ''])));
+}
+
+function highlightSeries(ids: string[]) {
+  document.querySelectorAll<SVGPathElement>('[data-series]').forEach(path => path.classList.toggle('active', ids.includes(path.dataset.series ?? '')));
+  document.querySelectorAll<HTMLButtonElement>('.step').forEach((button, index) => button.classList.remove('active'));
+  const activeIndex = current?.steps.findIndex(step => step.seriesIds.some(id => ids.includes(id))) ?? -1;
+  document.querySelectorAll<HTMLButtonElement>('.step')[activeIndex]?.classList.add('active');
+}
+
+function renderControls(solution: SolvedProblem) {
+  const form = $<HTMLFormElement>('controls');
+  form.hidden = solution.controls.length === 0;
+  $('sliders').innerHTML = solution.controls.map(control => {
+    const quantity = solution.draft.parameters[control.key];
+    return `<label><span class="slider-label">${escapeHtml(control.label)} <output>${quantity?.value ?? 0}</output></span><input type="range" data-control="${control.key}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
+  }).join('');
+  document.querySelectorAll<HTMLInputElement>('[data-control]').forEach(input => input.addEventListener('input', () => {
+    input.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(input.value));
+  }));
+}
+
+$<HTMLFormElement>('controls').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!current) return;
+  const draft = structuredClone(current.draft);
+  document.querySelectorAll<HTMLInputElement>('[data-control]').forEach(input => {
+    const quantity = draft.parameters[input.dataset.control ?? ''];
+    if (quantity) quantity.value = Number(input.value);
+  });
+  if (isOfflineExample) solveOfflineExample(draft);
+  else void solve(draft);
+});
+
+$<HTMLButtonElement>('restore').addEventListener('click', () => {
+  if (!originalDraft) return;
+  if (isOfflineExample) solveOfflineExample(structuredClone(originalDraft));
+  else void solve(structuredClone(originalDraft));
+});
+
+document.querySelectorAll<HTMLButtonElement>('.back-home').forEach(button => button.addEventListener('click', () => {
+  current = null;
+  originalDraft = null;
+  isOfflineExample = false;
+  show('input');
+}));
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredPrompt = event;
+  $('install').textContent = '安装应用';
+});
+$<HTMLButtonElement>('install').addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  } else {
+    $<HTMLDialogElement>('install-help').showModal();
+  }
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js'));
+}
+
+function escapeHtml(value: string) {
+  const el = document.createElement('div');
+  el.textContent = value;
+  return el.innerHTML;
+}
+
+function formatNumber(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+drawHero();
+
+function drawHero() {
+  const canvas = $<HTMLCanvasElement>('hero-plot');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.strokeStyle = '#a6c7bd';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rect.width * .12, rect.height * .78);
+  ctx.lineTo(rect.width * .88, rect.height * .78);
+  ctx.stroke();
+  ctx.strokeStyle = '#f4b860';
+  ctx.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80;
+    const x = rect.width * (.12 + .75 * t);
+    const y = rect.height * (.25 + .53 * t * t);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke();
+}

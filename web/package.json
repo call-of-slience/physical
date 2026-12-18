@@ -1,0 +1,15 @@
+{
+  "name": "physical-mobile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "ci": "npm ci",
+    "test": "playwright test",
+    "preview": "node preview.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "esbuild": "0.28.1"
+  }
+}

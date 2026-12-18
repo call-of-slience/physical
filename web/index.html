@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#073d34">
+  <meta name="description" content="拍下物理题，核对题意，再用曲线看懂求解过程。">
+  <title>物理随手解</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar"><div class="bar-inner"><a class="brand" href="/"><span aria-hidden="true">↗</span> 物理随手解</a><button id="install" class="quiet">安装应用</button></div></header>
+  <main>
+    <section id="input" aria-labelledby="intro-title">
+      <div class="hero">
+        <div class="hero-copy"><p class="kicker">物理题 · 交互解答</p><h1 id="intro-title">看见物理题里的运动</h1><p>拍下题目或输入文字，核对条件后，用曲线和步骤一起看懂答案。</p></div>
+        <canvas id="hero-plot" aria-hidden="true"></canvas>
+      </div>
+      <div class="input-grid">
+        <section class="card photo">
+          <h2>上传题目照片</h2>
+          <p>照片中可以包含多道题。</p>
+          <div class="actions"><button id="camera-button" class="primary">拍照识题</button><button id="file-button">选择图片</button></div>
+          <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+          <input id="file" type="file" accept="image/*" hidden>
+        </section>
+        <form id="text-form" class="card">
+          <label class="section-title" for="statement">输入题目文字</label>
+          <textarea id="statement" rows="3" required placeholder="粘贴或输入完整题目…"></textarea>
+          <button class="primary">识别文字题目</button>
+        </form>
+      </div>
+      <button id="example" class="example">打开离线示例 <span aria-hidden="true">↗</span></button>
+    </section>
+    <div class="feedback">
+      <p id="status" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+    </div>
+    <section id="select" class="card" hidden aria-labelledby="select-title">
+      <h1 id="select-title" tabindex="-1">选择要解的题目</h1>
+      <div id="draft-list" class="stack"></div>
+      <button class="back-home quiet">返回输入</button>
+    </section>
+    <section id="review" class="card" hidden aria-labelledby="review-title">
+      <h1 id="review-title" tabindex="-1">核对题目</h1>
+      <form id="review-form" class="stack">
+        <label>题干<textarea id="review-statement" rows="4" required></textarea></label>
+        <div id="warnings" hidden></div>
+        <div id="questions" hidden></div>
+        <div id="review-parameters" class="parameters"></div>
+        <div class="actions"><button class="primary">确认并求解</button><button type="button" class="quiet" id="review-back">返回</button></div>
+      </form>
+    </section>
+    <section id="result" hidden aria-labelledby="result-title">
+      <div class="result-heading"><div><p id="result-topic" class="kicker"></p><h1 id="result-title" tabindex="-1">答案与场景</h1></div><button class="back-home quiet">解另一题</button></div>
+      <p id="result-statement"></p>
+      <div id="answers" class="answers"></div>
+      <div class="result-grid">
+        <section class="card scene">
+          <h2>运动场景</h2>
+          <div id="plot" role="img"></div>
+          <ul id="legend" aria-label="曲线图例"></ul>
+        </section>
+        <section class="card">
+          <h2>解题步骤</h2>
+          <div id="steps" class="stack"></div>
+        </section>
+      </div>
+      <form id="controls" class="card stack" hidden>
+        <h2>调整参数</h2>
+        <div id="sliders" class="parameters"></div>
+        <div class="actions"><button class="primary">应用参数</button><button id="restore" type="button">恢复原题</button></div>
+      </form>
+    </section>
+  </main>
+  <dialog id="install-help">
+    <h2>安装物理随手解</h2>
+    <p>在浏览器菜单中选择「安装应用」或「添加到主屏幕」。在 iPhone 的 Safari 中，打开分享菜单，再选择「添加到主屏幕」。</p>
+    <form method="dialog"><button class="primary">关闭</button></form>
+  </dialog>
+</body>
+</html>
