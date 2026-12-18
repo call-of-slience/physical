@@ -1,0 +1,223 @@
+// POST /api/parse 的测试：文本识题、照片 OCR、多题拆分、参数与警告、结构化错误。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { handleParse } from './parse.ts';
+import { closeOcr } from './ocr/engine.ts';
+
+const ENDPOINT = 'http://localhost/api/parse';
+const FIXTURES = new URL('./fixtures/', import.meta.url);
+
+function postJson(body: unknown): Promise<Response> {
+  return handleParse(new Request(ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+}
+
+function postPhoto(name: string, field = 'photo'): Promise<Response> {
+  const form = new FormData();
+  const bytes = readFileSync(new URL(name, FIXTURES));
+  form.append(field, new Blob([bytes], { type: name.endsWith('.png') ? 'image/png' : 'image/jpeg' }), name);
+  return handleParse(new Request(ENDPOINT, { method: 'POST', body: form }));
+}
+
+async function json(response: Response) {
+  return response.json() as Promise<
+    | { ok: true; drafts: import('./../shared/contracts.ts').ProblemDraft[] }
+    | { ok: false; error: { code: string; message: string } }
+  >;
+}
+
+test.after(async () => {
+  await closeOcr();
+});
+
+test('文本单题：平抛题提取全部参数和求解要求', async () => {
+  const response = await postJson({ text: '从高20 m处以10 m/s的速度水平抛出小球，取g=10 m/s²，求落地时间和水平射程。' });
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 1);
+  const [draft] = result.drafts;
+  assert.equal(draft.source, 'text');
+  assert.equal(draft.topic, 'horizontal-projectile');
+  assert.deepEqual(draft.parameters, {
+    height: { value: 20, unit: 'm' },
+    speed: { value: 10, unit: 'm/s' },
+    gravity: { value: 10, unit: 'm/s²' },
+  });
+  assert.deepEqual(draft.questions, ['落地时间', '水平射程']);
+  assert.deepEqual(draft.warnings, []);
+});
+
+test('文本多题：按题号拆成三道题，题型和参数各自正确', async () => {
+  const response = await postJson({
+    text: [
+      '1. 从高20 m处以10 m/s的速度水平抛出小球，取g=10 m/s²，求落地时间和水平射程。',
+      '2. 一质量为m=0.1 kg、电荷量q=0.05 C的小球以v=4 m/s的速度垂直进入磁感应强度B=0.5 T的匀强磁场，求小球在磁场中运动的轨道半径。',
+      '3. 光从折射率n1=1的介质射入折射率n2=1.5的介质，入射角为30°，求折射角。',
+    ].join('\n'),
+  });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), [
+    'horizontal-projectile',
+    'uniform-magnetic-field',
+    'plane-refraction',
+  ]);
+  assert.deepEqual(result.drafts[1].parameters, {
+    mass: { value: 0.1, unit: 'kg' },
+    charge: { value: 0.05, unit: 'C' },
+    speed: { value: 4, unit: 'm/s' },
+    field: { value: 0.5, unit: 'T' },
+  });
+  assert.deepEqual(result.drafts[2].parameters, {
+    n1: { value: 1, unit: '1' },
+    n2: { value: 1.5, unit: '1' },
+    angle: { value: 30, unit: 'deg' },
+  });
+  assert.deepEqual(result.drafts.map((draft) => draft.id), ['text-1', 'text-2', 'text-3']);
+});
+
+test('磁场题：电荷量和磁感应强度保留负号', async () => {
+  const response = await postJson({ text: '一质量为2 kg的带电小球，电荷量q=-3 C，以v=1 m/s的速度进入B=-2 T的匀强磁场，求轨道半径。' });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts[0].parameters.charge, { value: -3, unit: 'C' });
+  assert.deepEqual(result.drafts[0].parameters.field, { value: -2, unit: 'T' });
+});
+
+test('缺失的数值不编造：参数留空并给出警告', async () => {
+  const response = await postJson({ text: '从高20 m处以10 m/s的速度水平抛出小球，求落地时间。' });
+  const result = await json(response);
+  assert.ok(result.ok);
+  const [draft] = result.drafts;
+  assert.equal(draft.topic, 'horizontal-projectile');
+  assert.equal('gravity' in draft.parameters, false);
+  assert.deepEqual(draft.warnings, ['未识别到重力加速度，请补充。']);
+});
+
+test('折射题：只给出一个折射率时，两个折射率都留空并说明', async () => {
+  const response = await postJson({ text: '一束光从空气射入折射率n=1.5的透明介质，入射角为30°，求折射角。' });
+  const result = await json(response);
+  assert.ok(result.ok);
+  const [draft] = result.drafts;
+  assert.deepEqual(draft.parameters, { angle: { value: 30, unit: 'deg' } });
+  assert.deepEqual(draft.warnings, ['未识别到入射介质的折射率，请补充。', '未识别到折射介质的折射率，请补充。']);
+});
+
+test('无法判断题型：topic 为 unknown，参数为空', async () => {
+  const response = await postJson({ text: '一个物体在斜面上匀速下滑，求摩擦力。' });
+  const result = await json(response);
+  assert.ok(result.ok);
+  const [draft] = result.drafts;
+  assert.equal(draft.topic, 'unknown');
+  assert.deepEqual(draft.parameters, {});
+  assert.equal(draft.warnings.some((warning) => warning.includes('无法判断题型')), true);
+});
+
+test('照片成功：真实中文题目图片经 OCR 生成可核对的草稿', async () => {
+  const response = await postPhoto('photo-two-problems.jpg');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 2);
+  assert.ok(result.drafts.every((draft) => draft.source === 'photo'));
+  const [projectile, magnetic] = result.drafts;
+  assert.equal(projectile.topic, 'horizontal-projectile');
+  assert.deepEqual(projectile.parameters, {
+    height: { value: 20, unit: 'm' },
+    speed: { value: 10, unit: 'm/s' },
+    gravity: { value: 10, unit: 'm/s²' },
+  });
+  assert.deepEqual(projectile.questions, ['落地时间', '水平射程']);
+  assert.equal(magnetic.topic, 'uniform-magnetic-field');
+  assert.deepEqual(magnetic.parameters, {
+    mass: { value: 0.1, unit: 'kg' },
+    charge: { value: 0.05, unit: 'C' },
+    speed: { value: 4, unit: 'm/s' },
+    field: { value: 0.5, unit: 'T' },
+  });
+  // 题面保留 OCR 原文，便于用户核对识别结果。
+  assert.equal(projectile.statement.includes('水平抛出小球'), true);
+});
+
+test('照片多题：三道不同题型的题目各自成稿', async () => {
+  const response = await postPhoto('three-problems.png');
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), [
+    'horizontal-projectile',
+    'uniform-magnetic-field',
+    'plane-refraction',
+  ]);
+  assert.deepEqual(result.drafts.map((draft) => draft.id), ['photo-1', 'photo-2', 'photo-3']);
+});
+
+test('照片失败：空白照片返回结构化错误', async () => {
+  const response = await postPhoto('photo-blank.jpg');
+  assert.equal(response.status, 422);
+  assert.deepEqual(await json(response), {
+    ok: false,
+    error: { code: 'NO_TEXT_FOUND', message: '照片中没有识别到文字，请拍清楚题目后再试。' },
+  });
+});
+
+test('照片失败：不是图片的文件', async () => {
+  const form = new FormData();
+  form.append('photo', new Blob([new TextEncoder().encode('这不是图片')], { type: 'image/png' }), 'x.png');
+  const response = await handleParse(new Request(ENDPOINT, { method: 'POST', body: form }));
+  assert.equal(response.status, 422);
+  const result = await json(response);
+  assert.ok(!result.ok);
+  assert.equal(result.error.code, 'PHOTO_UNREADABLE');
+});
+
+test('请求失败：缺少 photo 字段', async () => {
+  const response = await postPhoto('photo-blank.jpg', 'file');
+  assert.equal(response.status, 400);
+  const result = await json(response);
+  assert.ok(!result.ok);
+  assert.equal(result.error.code, 'MISSING_PHOTO');
+});
+
+test('请求失败：JSON 无效、缺少 text、text 为空', async () => {
+  const invalid = await handleParse(new Request(ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{not json',
+  }));
+  assert.equal(invalid.status, 400);
+  assert.equal((await json(invalid) as { error: { code: string } }).error.code, 'INVALID_JSON');
+
+  const missing = await postJson({});
+  assert.equal(missing.status, 400);
+  assert.equal((await json(missing) as { error: { code: string } }).error.code, 'INVALID_REQUEST');
+
+  const empty = await postJson({ text: '  \n ' });
+  assert.equal(empty.status, 422);
+  assert.equal((await json(empty) as { error: { code: string } }).error.code, 'EMPTY_INPUT');
+});
+
+test('请求失败：方法和不支持的Content-Type', async () => {
+  const get = await handleParse(new Request(ENDPOINT, { method: 'GET' }));
+  assert.equal(get.status, 405);
+  assert.equal((await json(get) as { error: { code: string } }).error.code, 'METHOD_NOT_ALLOWED');
+
+  const plain = await handleParse(new Request(ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: '题目',
+  }));
+  assert.equal(plain.status, 415);
+  assert.equal((await json(plain) as { error: { code: string } }).error.code, 'UNSUPPORTED_MEDIA_TYPE');
+});
+
+test('请求失败：超过大小上限的请求体', async () => {
+  const big = '题'.repeat(70000);
+  const response = await postJson({ text: big });
+  assert.equal(response.status, 413);
+  assert.equal((await json(response) as { error: { code: string } }).error.code, 'PAYLOAD_TOO_LARGE');
+});

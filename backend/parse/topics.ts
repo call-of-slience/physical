@@ -1,0 +1,53 @@
+// 三种题型的识别规则：判断题型的关键词，以及各参数在题面中的写法。
+import type { Topic } from '../shared/contracts.ts';
+
+export interface ParamSpec {
+  /** 参数键，与 shared/README.md 的参数表一致。 */
+  key: string;
+  /** 规范单位。 */
+  unit: string;
+  /** 参数的中文名称，用于生成 warnings。 */
+  label: string;
+  /** 题面中该参数的符号或名称，如 m、v₀、高、质量。较长的名称写在前面。 */
+  names: RegExp;
+  /** 该参数是否没有单位（折射率）。 */
+  unitless?: boolean;
+}
+
+export interface TopicSpec {
+  topic: Topic;
+  /** 关键词及权重，权重合计最高者胜出。 */
+  keywords: [RegExp, number][];
+  params: ParamSpec[];
+}
+
+export const TOPICS: TopicSpec[] = [
+  {
+    topic: 'horizontal-projectile',
+    keywords: [[/平抛|水平抛/, 3], [/水平.{0,8}(速度|抛出|射出)/, 2], [/抛出/, 1], [/落地|落到|落回/, 1]],
+    params: [
+      { key: 'height', unit: 'm', label: '高度', names: /^(?:离地高度|高度|高|h)$/ },
+      { key: 'speed', unit: 'm/s', label: '水平初速度', names: /^(?:水平初速度|初速度|水平速度|速度|v₀|v0|v)$/ },
+      { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
+    ],
+  },
+  {
+    topic: 'uniform-magnetic-field',
+    keywords: [[/磁场/, 3], [/磁感应强度/, 2], [/电荷|带电|粒子/, 1]],
+    params: [
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },
+      { key: 'speed', unit: 'm/s', label: '速度', names: /^(?:速度|速率|v)$/ },
+      { key: 'field', unit: 'T', label: '磁感应强度', names: /^(?:磁感应强度|B)$/ },
+    ],
+  },
+  {
+    topic: 'plane-refraction',
+    keywords: [[/折射/, 3], [/入射/, 2]],
+    params: [
+      { key: 'n1', unit: '1', label: '入射介质的折射率', names: /^n\s*[1₁]$/, unitless: true },
+      { key: 'n2', unit: '1', label: '折射介质的折射率', names: /^n\s*[2₂]$/, unitless: true },
+      { key: 'angle', unit: 'deg', label: '入射角', names: /^(?:入射角|i)$/ },
+    ],
+  },
+];

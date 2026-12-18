@@ -1,0 +1,48 @@
+// 生成测试用的题目图片。用法：node scripts/make-fixtures.mjs
+// 图片由 Windows 自带的中文字体渲染，再模拟手机拍照的效果（轻微倾斜、模糊、JPEG 压缩）。
+import sharp from 'sharp';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, '..', 'fixtures');
+
+export const PROJECTILE = ['1. 从高20 m处以10 m/s的速度水平抛出小球，', '取g=10 m/s²，求落地时间和水平射程。'];
+export const MAGNETIC = ['2. 一质量为m=0.1 kg、电荷量q=0.05 C的小球，', '以v=4 m/s的速度垂直进入磁感应强度B=0.5 T', '的匀强磁场，求小球在磁场中运动的轨道半径。'];
+export const REFRACTION = ['3. 一束光从空气射入折射率n=1.5的透明介质，', '入射角为30°，求折射角。'];
+
+function escapeXml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}
+
+/** 把若干行文字排成一页。 */
+function page(blocks, { font = 'SimSun', size = 40, width = 1500 } = {}) {
+  const lineHeight = Math.round(size * 1.6);
+  const paragraphGap = Math.round(size * 0.9);
+  let y = size * 2;
+  let body = '';
+  for (const block of blocks) {
+    for (const line of block) {
+      body += `<text x="80" y="${y}" font-family="${font}" font-size="${size}" fill="#111">${escapeXml(line)}</text>`;
+      y += lineHeight;
+    }
+    y += paragraphGap;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${y + size}"><rect width="100%" height="100%" fill="#f6f3ec"/>${body}</svg>`;
+  return sharp(Buffer.from(svg));
+}
+
+/** 模拟手机拍照：轻微旋转、失焦、偏暗、JPEG 压缩。 */
+async function photoLike(image, { angle = -0.6, blur = 0.6, brightness = 0.97, quality = 72 } = {}) {
+  return image.rotate(angle, { background: '#f6f3ec' }).blur(blur).modulate({ brightness }).jpeg({ quality, chromaSubsampling: '4:2:0' }).toBuffer();
+}
+
+await page([PROJECTILE]).png().toFile(join(out, 'projectile.png'));
+await page([MAGNETIC]).png().toFile(join(out, 'magnetic.png'));
+await page([REFRACTION]).png().toFile(join(out, 'refraction.png'));
+await page([PROJECTILE, MAGNETIC, REFRACTION]).png().toFile(join(out, 'three-problems.png'));
+const photo = await photoLike(page([PROJECTILE, MAGNETIC], { font: 'Microsoft YaHei', size: 44 }));
+await sharp(photo).toFile(join(out, 'photo-two-problems.jpg'));
+const empty = await photoLike(page([['']], { font: 'Microsoft YaHei' }));
+await sharp(empty).toFile(join(out, 'photo-blank.jpg'));
+console.log('fixtures written to', out);

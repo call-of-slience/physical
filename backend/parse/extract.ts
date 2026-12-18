@@ -1,0 +1,92 @@
+// 从题面中提取参数：找到每个“数值 + 单位”，再根据它前面的符号或名称判断属于哪个参数。
+import type { Quantity } from '../../shared/contracts.ts';
+import { NUMBER_PATTERN, parseNumber } from './numbers.ts';
+import type { ParamSpec, TopicSpec } from './topics.ts';
+
+/** 名称与数值之间允许出现的文字，如“高 为 20 m”“速度 是 10 m/s”。
+ * OCR 常把“=”认成“<”或“>”，这些写法也当作等号。 */
+const LINK = String.raw`(?:为|是|等于|约为|约|取|[=<>:：]|\s){0,4}`;
+
+/**
+ * 数值左侧（跳过“为”“是”“=”等连接词）紧邻的文字。
+ */
+function leftContext(before: string): string {
+  return before.replace(new RegExp(LINK + "$"), "");
+}
+
+/** 数值与其右侧名称之间的文字，如“10 m/s 的速度”中的“的”。 */
+const RIGHT_LINK = String.raw`(?:的|之)?\s{0,2}`;
+
+/** 返回参数在题面中的数值和单位；找不到时返回 null。 */
+export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
+  const nameSource = spec.names.source.replace(/^\^/, "").replace(/\$$/, "");
+  const leftPattern = new RegExp(nameSource + "$");
+  // 名称在数值右侧时，它位于单位之后，因此先取出单位再匹配名称。
+  const rightPattern = new RegExp("^\\s{0,3}[A-Za-z°º²./\\s一-龥]{1,8}?" + RIGHT_LINK + "(?:" + nameSource + ")(?![A-Za-z₀-₉])");
+  for (const match of text.matchAll(new RegExp(NUMBER_PATTERN, "g"))) {
+    const rawBefore = text.slice(0, match.index);
+    const negative = NEGATIVE.test(rawBefore);
+    const before = negative ? rawBefore.slice(0, -1) : rawBefore;
+    const after = text.slice(match.index + match[0].length);
+    const namedLeft = leftPattern.test(leftContext(before));
+    if (!namedLeft && !rightPattern.test(after)) continue;
+    const value = parseNumber(match[0]);
+    if (value === null) continue;
+    if (spec.unitless) {
+      // 无单位的参数（折射率）：右侧不能紧跟数字或单位。
+      if (!namedLeft || /^\s*[\dA-Za-z°]/.test(after)) continue;
+      return { value, unit: spec.unit };
+    }
+    // 依次尝试该参数的每一种单位写法（较长的在前），单位之后不能紧跟字母或数字，
+    // 这样“m”不会误配“m/s”的前缀，而“20 m处”“20 m/s的”都能正确结束。
+    const unit = matchUnit(after, spec.unit);
+    if (!unit) continue;
+    return { value: negative && SIGNED.has(unit) ? -value : value, unit };
+  }
+  return null;
+}
+
+/**
+ * 各参数可接受的单位写法，较长的写法排在前面。
+ * 匹配时单位之后不能紧跟字母、数字或单位符号，所以“m”不会误配“m/s”的前缀，而“20 m处”“20 m/s的”都能正确结束。
+ */
+const UNIT_SPELLINGS: Record<string, string[]> = {
+  m: ['m', '米'],
+  'm/s': ['m/s', '米/秒', '米每秒'],
+  'm/s²': ['m/s²', 'm/s2', '米/秒²', '米/秒2'],
+  kg: ['kg', '千克', '公斤'],
+  C: ['C', '库仑', '库'],
+  T: ['T', '特', '特斯拉'],
+  // OCR 常把“°”认成引号或字母 o。
+  deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
+};
+
+/** 契约中带符号的参数：磁场题的电荷量和磁感应强度。 */
+const SIGNED = new Set(['C', 'T']);
+
+/** 负号可能被 OCR 识别成减号、全角减号、破折号或波浪线。 */
+const NEGATIVE = /[-−－—–~～]$/;
+
+/** 返回紧跟着数值的单位对应的规范单位；没有单位或单位不符时返回 null。 */
+function matchUnit(after: string, canonical: string): string | null {
+  // OCR 常把单位里的“/”认成“y”或“1”，如“m/s”变成“mys”。只在单位字母之间还原。
+  const rest = after
+    .replace(/^\s{0,3}/, '')
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/(?<=[a-z])[y1](?=[a-z²2])/g, '/');
+  for (const spelling of UNIT_SPELLINGS[canonical]) {
+    if (rest.startsWith(spelling) && !/^[A-Za-z0-9²./]/.test(rest.slice(spelling.length))) return canonical;
+  }
+  return null;
+}
+
+export function extractParams(text: string, spec: TopicSpec): { params: Record<string, Quantity>; missing: ParamSpec[] } {
+  const params: Record<string, Quantity> = {};
+  const missing: ParamSpec[] = [];
+  for (const param of spec.params) {
+    const quantity = findQuantity(text, param);
+    if (quantity) params[param.key] = quantity;
+    else missing.push(param);
+  }
+  return { params, missing };
+}
