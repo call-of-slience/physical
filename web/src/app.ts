@@ -1,5 +1,6 @@
 import type { ProblemDraft, SolvedProblem, ParseResult, SolveResult } from '../../shared/contracts';
 import { projectileExample } from '../../shared/projectile-example';
+import { parameterUnits } from '../../shared/parameter-fields';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let drafts: ProblemDraft[] = [];
@@ -126,8 +127,10 @@ function openReview(draft: ProblemDraft) {
   questionWrap.hidden = false;
   questionWrap.innerHTML = `<label>题目选项（可多选）</label>${draft.questions.map((question, index) => `<label class="check"><input type="checkbox" checked data-question="${escapeHtml(question)}"><span>${escapeHtml(question)}</span></label>`).join('')}`;
   const params = $('review-parameters');
-  params.innerHTML = Object.entries(draft.parameters).map(([key, quantity]) => `
-    <label>${labelFor(key)}<span class="number-field"><input type="number" step="any" value="${quantity.value}" data-param="${key}"><span>${escapeHtml(quantity.unit)}</span></span></label>
+  const units = draft.topic === 'unknown' ? {} : parameterUnits[draft.topic];
+  const fields = { ...units, ...Object.fromEntries(Object.entries(draft.parameters).map(([key, quantity]) => [key, quantity.unit])) };
+  params.innerHTML = Object.entries(fields).map(([key, unit]) => `
+    <label>${escapeHtml(labelFor(key))}<span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(unit)}</span></span></label>
   `).join('');
   show('review');
   $('review-title').focus();
@@ -161,8 +164,8 @@ $<HTMLFormElement>('review-form').addEventListener('submit', event => {
   draft.statement = $('review-statement').value;
   draft.questions = [...document.querySelectorAll<HTMLInputElement>('#questions input:checked')].map(input => input.dataset.question ?? '');
   document.querySelectorAll<HTMLInputElement>('#review-parameters input[data-param]').forEach(input => {
-    const quantity = draft.parameters[input.dataset.param ?? ''];
-    if (quantity) quantity.value = Number(input.value);
+    const key = input.dataset.param;
+    if (key) draft.parameters[key] = { value: input.valueAsNumber, unit: input.dataset.unit ?? '' };
   });
   void solve(draft);
 });
@@ -340,6 +343,8 @@ document.querySelectorAll<HTMLButtonElement>('.back-home').forEach(button => but
   current = null;
   originalDraft = null;
   isOfflineExample = false;
+  $<HTMLInputElement>('camera').value = '';
+  $<HTMLInputElement>('file').value = '';
   show('input');
 }));
 
@@ -369,6 +374,9 @@ function escapeHtml(value: string) {
 }
 
 function formatNumber(value: number) {
+  if (value !== 0 && (Math.abs(value) < 0.01 || Math.abs(value) >= 1e7)) {
+    return Number(value.toPrecision(4)).toExponential();
+  }
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
