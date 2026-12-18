@@ -109,7 +109,7 @@ function openDraftSelection() {
   drafts.forEach((draft, index) => {
     const article = document.createElement('article');
     article.className = 'draft';
-    article.innerHTML = `<div><p class="kicker">题目 ${index + 1}</p><h2>${escapeHtml(draft.topic === 'horizontal-projectile' ? '平抛运动' : '待核对题目')}</h2><p>${escapeHtml(draft.statement)}</p></div><button class="primary" type="button">选择这题</button>`;
+    article.innerHTML = `<div><p class="kicker">题目 ${index + 1}</p><h2>${escapeHtml(topicLabel(draft.topic))}</h2><p>${escapeHtml(draft.statement)}</p></div><button class="primary" type="button">选择这题</button>`;
     article.querySelector('button')?.addEventListener('click', () => openReview(draft));
     list.append(article);
   });
@@ -137,7 +137,15 @@ function openReview(draft: ProblemDraft) {
 }
 
 function labelFor(key: string) {
-  return ({ height: '高度', speed: '初速度', gravity: '重力加速度', mass: '质量', charge: '电荷量', field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: '入射角' } as Record<string, string>)[key] ?? key;
+  return ({
+    height: '高度', speed: '初速度', gravity: '重力加速度', mass: '质量', charge: '电荷量',
+    field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: '入射角',
+    initialVelocity: '初速度', acceleration: '加速度', duration: '时长',
+    force: '合力', emf: '电动势', internalResistance: '内阻', resistance: '外电阻',
+    moles: '物质的量', initialPressure: '初始压强', initialVolume: '初始体积',
+    wavelengthNm: '波长', slitSeparationMm: '缝距', screenDistanceM: '屏距',
+    workFunction: '逸出功',
+  } as Record<string, string>)[key] ?? key;
 }
 
 $<HTMLFormElement>('text-form').addEventListener('submit', event => {
@@ -258,7 +266,18 @@ function openResult(solution: SolvedProblem, offlineExample = false, resetOrigin
 }
 
 function topicLabel(topic: string) {
-  return ({ 'horizontal-projectile': '平抛运动', 'uniform-magnetic-field': '匀强磁场', 'plane-refraction': '平面折射', unknown: '待确认题目' } as Record<string, string>)[topic] ?? '物理题';
+  return ({
+    'horizontal-projectile': '平抛运动',
+    'uniform-magnetic-field': '匀强磁场',
+    'plane-refraction': '平面折射',
+    'uniform-accelerated': '一维匀变速运动',
+    'newton-second-law': '牛顿第二定律',
+    circuit: '闭合电路',
+    'gas-law-isothermal': '等温气体压缩',
+    'double-slit-interference': '双缝干涉',
+    'photoelectric-threshold': '光电效应阈频',
+    unknown: '待确认题目',
+  } as Record<string, string>)[topic] ?? '物理题';
 }
 
 function renderSteps(solution: SolvedProblem) {
@@ -297,7 +316,11 @@ function renderPlot(solution: SolvedProblem) {
     const d = series.points.map((p, i) => `${i ? 'L' : 'M'} ${sx(p.x)} ${sy(p.y)}`).join(' ');
     return `<path data-series="${series.id}" d="${d}" class="series ${series.kind}"/>`;
   }).join('');
-  plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(solution.scene.xLabel)}与${escapeHtml(solution.scene.yLabel)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" class="axis">${escapeHtml(solution.scene.xLabel)}（${escapeHtml(solution.scene.unit)}）</text><text x="12" y="20" class="axis">${escapeHtml(solution.scene.yLabel)}</text></svg>`;
+  const xUnit = solution.scene.xUnit ?? solution.scene.unit;
+  const yUnit = solution.scene.yUnit ?? solution.scene.unit;
+  const xAxis = xUnit ? `${solution.scene.xLabel}（${xUnit}）` : solution.scene.xLabel;
+  const yAxis = yUnit ? `${solution.scene.yLabel}（${yUnit}）` : solution.scene.yLabel;
+  plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(xAxis)}与${escapeHtml(yAxis)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" class="axis">${escapeHtml(xAxis)}</text><text x="12" y="20" class="axis">${escapeHtml(yAxis)}</text></svg>`;
   $('legend').innerHTML = solution.scene.series.map(series => `<li><button type="button" data-legend="${series.id}"><span class="swatch ${series.kind}"></span>${escapeHtml(series.label)}</button></li>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => button.addEventListener('click', () => highlightSeries([button.dataset.legend ?? ''])));
 }
@@ -314,10 +337,13 @@ function renderControls(solution: SolvedProblem) {
   form.hidden = solution.controls.length === 0;
   $('sliders').innerHTML = solution.controls.map(control => {
     const quantity = solution.draft.parameters[control.key];
-    return `<label><span class="slider-label">${escapeHtml(control.label)} <output>${quantity?.value ?? 0}</output></span><input type="range" data-control="${control.key}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
+    const unit = quantity?.unit ?? '';
+    const output = unit ? `${quantity?.value ?? 0} ${unit}` : String(quantity?.value ?? 0);
+    return `<label><span class="slider-label">${escapeHtml(control.label)} <output>${escapeHtml(output)}</output></span><input type="range" data-control="${control.key}" data-unit="${escapeHtml(unit)}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
   }).join('');
   document.querySelectorAll<HTMLInputElement>('[data-control]').forEach(input => input.addEventListener('input', () => {
-    input.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(input.value));
+    const unit = input.dataset.unit;
+    input.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(unit ? `${input.value} ${unit}` : input.value));
   }));
 }
 

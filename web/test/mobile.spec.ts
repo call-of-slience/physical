@@ -173,3 +173,101 @@ test('manifest、图标和离线应用壳可访问', async ({ page, context }) =
   await page.getByRole('button', { name: '打开离线示例' }).click();
   await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
 });
+
+test('首批六题型支持核对、双量纲曲线、调参和恢复', async ({ page }) => {
+  const topics = [
+    {
+      id: 'uniform',
+      topic: 'uniform-accelerated',
+      title: '一维匀变速运动',
+      statement: '物体以 2 m/s 初速度运动，加速度为 3 m/s²，运动 4 s。',
+      parameters: {
+        initialVelocity: { value: 2, unit: 'm/s' },
+        duration: { value: 4, unit: 's' },
+      },
+      missingKey: 'acceleration',
+      missingLabel: '加速度',
+    },
+    { id: 'newton', topic: 'newton-second-law', title: '牛顿第二定律', statement: '静止物体受 10 N 恒力，质量 2 kg，作用 3 s。', parameters: { force: { value: 10, unit: 'N' }, mass: { value: 2, unit: 'kg' }, duration: { value: 3, unit: 's' } } },
+    { id: 'circuit', topic: 'circuit', title: '闭合电路', statement: '电动势 12 V，内阻 1 Ω，外电阻 5 Ω。', parameters: { emf: { value: 12, unit: 'V' }, internalResistance: { value: 1, unit: 'Ω' }, resistance: { value: 5, unit: 'Ω' } } },
+    { id: 'gas', topic: 'gas-law-isothermal', title: '等温气体压缩', statement: '1 mol 理想气体初压 100 Pa，初体积 2 m³，等温压缩。', parameters: { moles: { value: 1, unit: 'mol' }, initialPressure: { value: 100, unit: 'Pa' }, initialVolume: { value: 2, unit: 'm³' } } },
+    { id: 'double-slit', topic: 'double-slit-interference', title: '双缝干涉', statement: '波长 500 nm，缝距 0.2 mm，屏距 1 m。', parameters: { wavelengthNm: { value: 500, unit: 'nm' }, slitSeparationMm: { value: 0.2, unit: 'mm' }, screenDistanceM: { value: 1, unit: 'm' } } },
+    { id: 'photoelectric', topic: 'photoelectric-threshold', title: '光电效应阈频', statement: '金属逸出功为 2 eV。', parameters: { workFunction: { value: 2, unit: 'eV' } } },
+  ];
+
+  await page.route('**/api/parse', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true,
+      drafts: topics.map(item => ({
+        id: item.id,
+        source: 'text',
+        statement: item.statement,
+        topic: item.topic,
+        parameters: item.parameters,
+        questions: ['求解结果'],
+        warnings: item.missingKey ? ['缺少加速度参数，请补充'] : [],
+      })),
+    }),
+  }));
+  await page.route('**/api/solve', route => {
+    const body = route.request().postDataJSON();
+    const topic = body.topic;
+    const controlKey = Object.keys(body.parameters)[0];
+    const quantity = body.parameters[controlKey];
+    const adjusted = quantity?.value ?? 1;
+    const solution = {
+      draft: body,
+      answers: [{ label: '求解结果', quantity: { value: adjusted, unit: quantity?.unit ?? '' } }],
+      steps: [{ id: 'result', title: '代入公式', explanation: '使用题目参数完成计算。', formula: '按题型公式求解', seriesIds: ['main'] }],
+      scene: {
+        xLabel: '自变量',
+        yLabel: '因变量',
+        unit: '',
+        xUnit: topic === 'double-slit-interference' ? 'm' : 's',
+        yUnit: topic === 'circuit' ? 'V' : topic === 'photoelectric-threshold' ? 'Hz' : 'm',
+        series: [
+          { id: 'main', label: '计算曲线', kind: 'trajectory', points: [{ x: 0, y: 0 }, { x: 4, y: adjusted }] },
+        ],
+      },
+      controls: [{ key: controlKey, label: '主参数', min: 0, max: 100, step: 0.1 }],
+    };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, solution }) });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('输入题目文字').fill('首批六题型');
+  await page.getByRole('button', { name: '识别文字题目' }).click();
+  await expect(page.getByRole('heading', { name: '选择要解的题目' })).toBeVisible();
+
+  for (let index = 0; index < topics.length; index += 1) {
+    if (index > 0) {
+      await page.getByLabel('输入题目文字').fill(`首批题型 ${index + 1}`);
+      await page.getByRole('button', { name: '识别文字题目' }).click();
+      await expect(page.getByRole('heading', { name: '选择要解的题目' })).toBeVisible();
+    }
+    await expect(page.getByRole('heading', { name: topics[index].title })).toBeVisible();
+    await page.getByRole('button', { name: '选择这题' }).nth(index).click();
+    await expect(page.getByRole('heading', { name: '核对题目' })).toBeVisible();
+    if (topics[index].missingKey) {
+      await expect(page.locator(`[data-param="${topics[index].missingKey}"]`)).toBeVisible();
+      await page.locator(`[data-param="${topics[index].missingKey}"]`).fill('3');
+    }
+    await page.getByRole('button', { name: '确认并求解' }).click();
+    await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
+    await expect(page.locator('#plot svg')).toContainText('自变量');
+    await expect(page.locator('#plot svg')).toContainText('因变量');
+    await page.getByRole('button', { name: /代入公式/ }).click();
+    await expect(page.locator('[data-series="main"]')).toHaveClass(/active/);
+
+    if (index < topics.length - 1) {
+      await page.getByRole('button', { name: '解另一题' }).click();
+    }
+  }
+
+  await page.locator('[data-control]').fill('25');
+  await page.getByRole('button', { name: '应用参数' }).click();
+  await expect(page.locator('[data-control]')).toHaveValue('25');
+  await page.getByRole('button', { name: '恢复原题' }).click();
+  await expect(page.locator('[data-control]')).not.toHaveValue('25');
+});
