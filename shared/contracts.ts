@@ -1,4 +1,13 @@
-export type Topic = 'horizontal-projectile' | 'uniform-magnetic-field' | 'plane-refraction';
+export type Topic =
+  | 'horizontal-projectile'
+  | 'uniform-magnetic-field'
+  | 'plane-refraction'
+  | 'uniform-accelerated'
+  | 'newton-second-law'
+  | 'circuit'
+  | 'gas-law-isothermal'
+  | 'double-slit-interference'
+  | 'photoelectric-threshold';
 
 export interface Quantity {
   value: number;
@@ -25,6 +34,8 @@ export interface SceneData {
   xLabel: string;
   yLabel: string;
   unit: string;
+  xUnit?: string;
+  yUnit?: string;
   series: {
     id: string;
     label: string;
