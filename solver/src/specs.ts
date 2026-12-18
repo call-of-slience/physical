@@ -1,0 +1,117 @@
+/** 三个题型的参数规格：单位、有效取值范围与控件范围 */
+
+import type { ProblemDraft, Quantity, SolveResult, SolvedProblem } from '../../shared/contracts.ts';
+
+export type ThreeTopic = 'horizontal-projectile' | 'uniform-magnetic-field' | 'plane-refraction';
+
+export interface ParameterSpec {
+    readonly key: string;
+    readonly label: string;
+    readonly unit: string;
+    /** 有效取值范围的下界 */
+    readonly min: number;
+    /** 有效取值范围的上界 */
+    readonly max: number;
+    /** 控件步长 */
+    readonly step: number;
+    /**
+     * 取值约束。
+     * positive:    必须 > 0
+     * nonnegative: 必须 ≥ 0（允许为 0，例如垂直入射时的入射角）
+     * nonzero:     允许正负，但不能为 0（符号表示方向）
+     */
+    readonly sign: 'positive' | 'nonnegative' | 'nonzero';
+}
+
+/**
+ * 参数规格。
+ *
+ * min/max 既是控件范围，也是求解器接受的取值范围，两者取自同一处，
+ * 因此把控件拖到任一端都不会得到「参数无效」。
+ *
+ * 磁场题的质量、电荷量、速度跨越很多个数量级（电子约 9.11×10⁻³¹ kg），
+ * 线性步长只用于微调；界面若要做大幅调节，宜配合数量级选择或直接输入数值。
+ */
+export const TOPIC_SPECS: Record<ThreeTopic, readonly ParameterSpec[]> = {
+    'horizontal-projectile': [
+        { key: 'height', label: '高度', unit: 'm', min: 0.1, max: 100, step: 0.1, sign: 'positive' },
+        { key: 'speed', label: '初速度', unit: 'm/s', min: 0.1, max: 50, step: 0.1, sign: 'positive' },
+        { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' }
+    ],
+    'uniform-magnetic-field': [
+        { key: 'mass', label: '质量', unit: 'kg', min: 1e-31, max: 100, step: 1e-31, sign: 'positive' },
+        { key: 'charge', label: '电荷量', unit: 'C', min: -1, max: 1, step: 1e-19, sign: 'nonzero' },
+        { key: 'speed', label: '速度', unit: 'm/s', min: 1e-3, max: 3e7, step: 1e-3, sign: 'positive' },
+        { key: 'field', label: '磁感应强度', unit: 'T', min: -10, max: 10, step: 0.001, sign: 'nonzero' }
+    ],
+    'plane-refraction': [
+        { key: 'n1', label: '介质 1 折射率', unit: '', min: 1, max: 3, step: 0.01, sign: 'positive' },
+        { key: 'n2', label: '介质 2 折射率', unit: '', min: 1, max: 3, step: 0.01, sign: 'positive' },
+        // 上限 89°：90° 是沿界面传播的掠射，physics-core 也只接受 89° 及以下
+        { key: 'angle', label: '入射角', unit: '°', min: 0, max: 89, step: 1, sign: 'nonnegative' }
+    ]
+};
+
+/** 取某题型的参数规格；按 key 查找 */
+export function specOf(topic: ThreeTopic, key: string): ParameterSpec | undefined {
+    return TOPIC_SPECS[topic].find(spec => spec.key === key);
+}
+
+/** 生成调参控件 */
+export function makeControls(topic: ThreeTopic): SolvedProblem['controls'] {
+    return TOPIC_SPECS[topic].map(spec => ({ key: spec.key, label: spec.label, min: spec.min, max: spec.max, step: spec.step }));
+}
+
+/** 读取草稿中的一个数值参数；缺失或不是有限数时返回 undefined */
+export function readNumber(draft: ProblemDraft, key: string): number | undefined {
+    const entry = draft.parameters?.[key];
+    if (!entry || typeof entry.value !== 'number' || !Number.isFinite(entry.value)) return undefined;
+    return entry.value;
+}
+
+/** 参数校验的成功结果：该参数的数值 */
+export interface ParameterValue {
+    readonly ok: true;
+    readonly value: number;
+}
+
+/** 参数校验的失败结果：SolveResult 的失败分支 */
+type ParameterFailure = Extract<SolveResult, { ok: false }>;
+
+/**
+ * 按规格校验草稿中的一个参数：必须存在、是有限数、满足符号约束、落在有效范围内。
+ * 有效范围与调参控件的范围是同一来源，因此控件能调到的值都可以求解。
+ */
+export function validateParameter(draft: ProblemDraft, topic: ThreeTopic, key: string): ParameterValue | ParameterFailure {
+    const spec = specOf(topic, key);
+    // 规格缺失属于求解器自身的错误，而不是输入错误
+    if (spec === undefined) return fail('CORE_INCONSISTENT', `题型缺少参数 "${key}" 的规格`);
+    const name = `${spec.label} "${key}"（单位 ${spec.unit || '无'}）`;
+
+    const value = readNumber(draft, key);
+    if (value === undefined) return fail('INVALID_PARAMETER', `参数 ${name} 缺失或不是有限数`);
+
+    if (spec.sign === 'positive' && value <= 0) {
+        return fail('INVALID_PARAMETER', `参数 ${name} 必须大于 0`);
+    }
+    if (spec.sign === 'nonnegative' && value < 0) {
+        return fail('INVALID_PARAMETER', `参数 ${name} 不能为负数`);
+    }
+    if (spec.sign === 'nonzero' && value === 0) {
+        return fail('INVALID_PARAMETER', `参数 ${name} 不能为 0`);
+    }
+    if (value < spec.min || value > spec.max) {
+        return fail('INVALID_PARAMETER', `参数 ${name} 超出有效范围 ${spec.min} ~ ${spec.max}`);
+    }
+    return { ok: true, value };
+}
+
+/** 构造失败结果 */
+export function fail(code: string, message: string): Extract<SolveResult, { ok: false }> {
+    return { ok: false, error: { code, message } };
+}
+
+/** 构造带单位的量 */
+export function quantity(value: number, unit: string): Quantity {
+    return { value, unit };
+}

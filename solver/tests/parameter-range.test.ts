@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import type { ProblemDraft, Quantity, Topic } from '../../shared/contracts.ts';
+import { solveProblem } from '../src/solve.ts';
+import { TOPIC_SPECS, makeControls } from '../src/specs.ts';
+import { makeDraft, q } from './helpers.ts';
+
+/**
+ * 取值范围与调参。
+ *
+ * 每个参数的有效范围只有一处定义（TOPIC_SPECS），它同时是调参控件的范围。
+ * 因此控件能调到的每个值都必须可以求解，控件之外的值必须被拒绝。
+ */
+
+const BASE: Record<string, Record<string, Quantity>> = {
+    'horizontal-projectile': { height: q(20, 'm'), speed: q(10, 'm/s'), gravity: q(10, 'm/s²') },
+    'uniform-magnetic-field': { mass: q(2, 'kg'), charge: q(1, 'C'), speed: q(3, 'm/s'), field: q(4, 'T') },
+    'plane-refraction': { n1: q(1.5, ''), n2: q(1, ''), angle: q(30, '°') }
+};
+
+function draft(topic: Topic, patch: Record<string, Quantity>): ProblemDraft {
+    return makeDraft(topic, { ...BASE[topic]!, ...patch });
+}
+
+const TOPICS = Object.keys(BASE) as Topic[];
+
+describe('取值范围', () => {
+    describe('范围的两个端点都可以求解', () => {
+        for (const topic of TOPICS) {
+            for (const spec of TOPIC_SPECS[topic]) {
+                it(`${topic} ${spec.key} 取最小值 ${spec.min}`, () => {
+                    // 磁场题的 charge 与 field 不能为 0，而 0 不在它们的范围端点上
+                    expect(solveProblem(draft(topic, { [spec.key]: q(spec.min, spec.unit) })).ok).toBe(true);
+                });
+                it(`${topic} ${spec.key} 取最大值 ${spec.max}`, () => {
+                    expect(solveProblem(draft(topic, { [spec.key]: q(spec.max, spec.unit) })).ok).toBe(true);
+                });
+            }
+        }
+    });
+
+    describe('超出范围的值被拒绝', () => {
+        for (const topic of TOPICS) {
+            for (const spec of TOPIC_SPECS[topic]) {
+                it(`${topic} ${spec.key} 略大于最大值`, () => {
+                    const beyond = spec.max + Math.max(Math.abs(spec.max), 1) * 1e-6;
+                    expect(solveProblem(draft(topic, { [spec.key]: q(beyond, spec.unit) }))).toMatchObject({
+                        ok: false,
+                        error: { code: 'INVALID_PARAMETER' }
+                    });
+                });
+            }
+        }
+
+        it('磁场：速度超过光速被拒绝（洛伦兹力公式只适用于非相对论速度）', () => {
+            // 3×10⁸ m/s 是光速，1e12 m/s 远超光速
+            expect(solveProblem(draft('uniform-magnetic-field', { speed: q(1e12, 'm/s') }))).toMatchObject({
+                ok: false,
+                error: { code: 'INVALID_PARAMETER' }
+            });
+        });
+
+        it('磁场：质量的取值范围覆盖电子与质子', () => {
+            const electron = { mass: q(9.11e-31, 'kg'), charge: q(-1.6e-19, 'C'), speed: q(1e6, 'm/s'), field: q(0.01, 'T') };
+            const proton = { mass: q(1.67e-27, 'kg'), charge: q(1.6e-19, 'C'), speed: q(1e5, 'm/s'), field: q(0.01, 'T') };
+            expect(solveProblem(draft('uniform-magnetic-field', electron)).ok).toBe(true);
+            expect(solveProblem(draft('uniform-magnetic-field', proton)).ok).toBe(true);
+        });
+
+        it('折射：折射率超过 core 接受的上限被拒绝', () => {
+            expect(solveProblem(draft('plane-refraction', { n2: q(3.5, '') }))).toMatchObject({
+                ok: false,
+                error: { code: 'INVALID_PARAMETER' }
+            });
+        });
+    });
+
+    describe('调参控件', () => {
+        it('每个题型的控件与参数规格一一对应', () => {
+            for (const topic of TOPICS) {
+                const controls = makeControls(topic);
+                expect(controls.map(control => control.key)).toEqual(TOPIC_SPECS[topic].map(spec => spec.key));
+                for (const control of controls) {
+                    const spec = TOPIC_SPECS[topic].find(entry => entry.key === control.key)!;
+                    expect(control.min).toBe(spec.min);
+                    expect(control.max).toBe(spec.max);
+                    expect(control.step).toBeGreaterThan(0);
+                    expect(control.label.length).toBeGreaterThan(0);
+                }
+            }
+        });
+
+        it('求解结果中的控件与 makeControls 一致', () => {
+            for (const topic of TOPICS) {
+                const result = solveProblem(draft(topic, {}));
+                if (!result.ok) throw new Error(result.error.message);
+                expect(result.solution.controls).toEqual(makeControls(topic));
+            }
+        });
+
+        it('入射角控件的上限不超过 core 接受的最大入射角', () => {
+            // core 的 refraction 模型只接受 0°~89°
+            const angle = makeControls('plane-refraction').find(control => control.key === 'angle')!;
+            expect(angle.max).toBeLessThanOrEqual(89);
+        });
+    });
+});
