@@ -1,0 +1,50 @@
+export type Topic = 'horizontal-projectile' | 'uniform-magnetic-field' | 'plane-refraction';
+
+export interface Quantity {
+  value: number;
+  unit: string;
+}
+
+export interface ProblemDraft {
+  id: string;
+  source: 'photo' | 'text';
+  statement: string;
+  topic: Topic | 'unknown';
+  parameters: Record<string, Quantity>;
+  questions: string[];
+  warnings: string[];
+}
+
+export interface ScenePoint {
+  x: number;
+  y: number;
+  t?: number;
+}
+
+export interface SceneData {
+  xLabel: string;
+  yLabel: string;
+  unit: string;
+  series: {
+    id: string;
+    label: string;
+    kind: 'trajectory' | 'ray' | 'guide';
+    points: ScenePoint[];
+  }[];
+}
+
+export interface SolvedProblem {
+  draft: ProblemDraft;
+  answers: { label: string; quantity: Quantity }[];
+  steps: { id: string; title: string; explanation: string; formula?: string; seriesIds: string[] }[];
+  scene: SceneData;
+  controls: { key: string; label: string; min: number; max: number; step: number }[];
+}
+
+export type ParseResult =
+  | { ok: true; drafts: ProblemDraft[] }
+  | { ok: false; error: { code: string; message: string } };
+
+export type SolveResult =
+  | { ok: true; solution: SolvedProblem }
+  | { ok: false; error: { code: string; message: string } };
