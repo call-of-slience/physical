@@ -7,7 +7,11 @@ export type Topic =
   | 'circuit'
   | 'gas-law-isothermal'
   | 'double-slit-interference'
-  | 'photoelectric-threshold';
+  | 'photoelectric-threshold'
+  | 'uniform-linear'
+  | 'uniform-electric-field'
+  | 'spring-oscillator'
+  | 'inclined-plane';
 
 export interface Quantity {
   value: number;

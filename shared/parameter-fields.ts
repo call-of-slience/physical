@@ -10,4 +10,8 @@ export const parameterUnits: Record<Topic, Record<string, string>> = {
   'gas-law-isothermal': { moles: 'mol', initialPressure: 'Pa', initialVolume: 'm³' },
   'double-slit-interference': { wavelengthNm: 'nm', slitSeparationMm: 'mm', screenDistanceM: 'm' },
   'photoelectric-threshold': { workFunction: 'eV' },
+  'uniform-linear': { initialVelocity: 'm/s', duration: 's' },
+  'uniform-electric-field': { charge: 'C', mass: 'kg', electricFieldY: 'N/C', speed: 'm/s', duration: 's' },
+  'spring-oscillator': { springConstant: 'N/m', mass: 'kg', amplitude: 'm' },
+  'inclined-plane': { angle: 'deg', gravity: 'm/s²', duration: 's' },
 };
