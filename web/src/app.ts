@@ -141,11 +141,15 @@ function labelFor(key: string, topic: ProblemDraft['topic']) {
     height: '高度', speed: '初速度', gravity: '重力加速度', mass: '质量', charge: '电荷量',
     field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: topic === 'inclined-plane' ? '倾角' : '入射角',
     initialVelocity: '初速度', acceleration: '加速度', duration: '时长',
+    radius: '半径', angularVelocity: '角速度',
+    m1: '物体 1 质量', m2: '物体 2 质量', v1: '物体 1 碰前速度', v2: '物体 2 碰前速度',
+    f1: '分力 1', f2: '分力 2', angleDeg: '两力夹角',
     force: '合力', emf: '电动势', internalResistance: '内阻', resistance: '外电阻',
     moles: '物质的量', initialPressure: '初始压强', initialVolume: '初始体积',
     wavelengthNm: '波长', slitSeparationMm: '缝距', screenDistanceM: '屏距',
     workFunction: '逸出功',
-    electricFieldY: '电场强度（沿 y 轴）', springConstant: '弹簧劲度系数',
+    electricFieldY: '电场强度（沿 y 轴）', magneticFieldZ: '磁感应强度（沿 z 轴）',
+    springConstant: '弹簧劲度系数',
     amplitude: '振幅',
   } as Record<string, string>)[key] ?? key;
 }
@@ -282,6 +286,10 @@ function topicLabel(topic: string) {
     'uniform-electric-field': '匀强电场中的粒子偏转',
     'spring-oscillator': '弹簧振子',
     'inclined-plane': '光滑斜面下滑',
+    'uniform-circular-motion': '匀速圆周运动',
+    'collision-elastic': '一维完全弹性碰撞',
+    'force-composition': '两共点力的合成',
+    'em-combined-field': '匀强电磁场中的粒子运动',
     unknown: '待确认题目',
   } as Record<string, string>)[topic] ?? '物理题';
 }

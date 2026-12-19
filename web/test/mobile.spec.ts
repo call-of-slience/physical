@@ -436,3 +436,180 @@ test('下一批四题型显示共享字段并支持联动、调参和恢复', as
     }
   }
 });
+
+test('第三批四题型显示共享字段并支持核对、场景联动和恢复', async ({ page }) => {
+  const topics = [
+    {
+      id: 'circular',
+      topic: 'uniform-circular-motion',
+      title: '匀速圆周运动',
+      statement: '物体以半径 3 m、角速度 4 rad/s 做匀速圆周运动，质量为 2 kg。',
+      parameters: {
+        radius: { value: 3, unit: 'm' },
+        angularVelocity: { value: 4, unit: 'rad/s' },
+      },
+      fields: [
+        ['radius', '半径', 'm'],
+        ['angularVelocity', '角速度', 'rad/s'],
+        ['mass', '质量', 'kg'],
+      ],
+      adjustKey: 'mass',
+      missingField: 'mass',
+    },
+    {
+      id: 'collision',
+      topic: 'collision-elastic',
+      title: '一维完全弹性碰撞',
+      statement: '质量 2 kg 的物体以 5 m/s 运动，追上质量 3 kg、速度 1 m/s 的物体并发生完全弹性碰撞。',
+      parameters: {
+        m1: { value: 2, unit: 'kg' },
+        m2: { value: 3, unit: 'kg' },
+        v1: { value: 5, unit: 'm/s' },
+        v2: { value: 1, unit: 'm/s' },
+      },
+      fields: [
+        ['m1', '物体 1 质量', 'kg'],
+        ['m2', '物体 2 质量', 'kg'],
+        ['v1', '物体 1 碰前速度', 'm/s'],
+        ['v2', '物体 2 碰前速度', 'm/s'],
+      ],
+      adjustKey: 'v1',
+    },
+    {
+      id: 'composition',
+      topic: 'force-composition',
+      title: '两共点力的合成',
+      statement: '两个共点力大小分别为 3 N 和 4 N，夹角为 90°。',
+      parameters: {
+        f1: { value: 3, unit: 'N' },
+        f2: { value: 4, unit: 'N' },
+        angleDeg: { value: 90, unit: 'deg' },
+      },
+      fields: [
+        ['f1', '分力 1', 'N'],
+        ['f2', '分力 2', 'N'],
+        ['angleDeg', '两力夹角', 'deg'],
+      ],
+      adjustKey: 'angleDeg',
+    },
+    {
+      id: 'combined-field',
+      topic: 'em-combined-field',
+      title: '匀强电磁场中的粒子运动',
+      statement: '带电粒子沿 x 轴进入匀强电磁场，电场沿 y 轴、磁场沿 z 轴。',
+      parameters: {
+        charge: { value: 1, unit: 'C' },
+        mass: { value: 2, unit: 'kg' },
+        electricFieldY: { value: 3, unit: 'N/C' },
+        magneticFieldZ: { value: 0.5, unit: 'T' },
+        speed: { value: 4, unit: 'm/s' },
+        duration: { value: 2, unit: 's' },
+      },
+      fields: [
+        ['charge', '电荷量', 'C'],
+        ['mass', '质量', 'kg'],
+        ['electricFieldY', '电场强度（沿 y 轴）', 'N/C'],
+        ['magneticFieldZ', '磁感应强度（沿 z 轴）', 'T'],
+        ['speed', '初速度', 'm/s'],
+        ['duration', '时长', 's'],
+      ],
+      adjustKey: 'magneticFieldZ',
+    },
+  ];
+
+  await page.route('**/api/parse', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true,
+      drafts: topics.map(topic => ({
+        id: topic.id,
+        source: 'text',
+        statement: topic.statement,
+        topic: topic.topic,
+        parameters: topic.parameters,
+        questions: ['求解结果'],
+        warnings: topic.missingField ? ['未识别到质量'] : [],
+      })),
+    }),
+  }));
+  await page.route('**/api/solve', route => {
+    const draft = route.request().postDataJSON();
+    const topic = topics.find(item => item.topic === draft.topic)!;
+    const quantity = draft.parameters[topic.adjustKey];
+    const value = quantity.value;
+    const solution = {
+      draft,
+      answers: [{ label: '求解结果', quantity: { value, unit: quantity.unit } }],
+      steps: [
+        { id: 'motion', title: '求解运动结果', explanation: '代入核对后的参数。', formula: '按题型关系求解', seriesIds: ['main'] },
+        { id: 'reference', title: '检查参考场景', explanation: '对照场景曲线检查结果。', formula: '', seriesIds: ['reference'] },
+      ],
+      scene: {
+        xLabel: '时间',
+        yLabel: '位移',
+        unit: '',
+        xUnit: 's',
+        yUnit: 'm',
+        series: [
+          { id: 'main', label: '运动曲线', kind: 'trajectory', points: [{ x: 0, y: 0 }, { x: 2, y: value }] },
+          { id: 'reference', label: '参考曲线', kind: 'guide', points: [{ x: 0, y: 0 }, { x: 2, y: value / 2 }] },
+        ],
+      },
+      controls: Object.entries(draft.parameters).map(([key, parameter]) => ({
+        key,
+        label: key,
+        min: 0,
+        max: 100,
+        step: 1,
+      })),
+    };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, solution }) });
+  });
+
+  await page.goto('/');
+  for (let index = 0; index < topics.length; index += 1) {
+    await page.getByLabel('输入题目文字').fill('第三批题型');
+    await page.getByRole('button', { name: '识别文字题目' }).click();
+    await expect(page.getByRole('heading', { name: '选择要解的题目' })).toBeVisible();
+    for (const topic of topics) {
+      await expect(page.locator('#draft-list')).toContainText(topic.title);
+    }
+
+    await page.getByRole('button', { name: '选择这题' }).nth(index).click();
+    await expect(page.getByRole('heading', { name: '核对题目' })).toBeVisible();
+    await expect(page.locator('#review-statement')).toHaveValue(topics[index].statement);
+    for (const [key, label, unit] of topics[index].fields) {
+      const field = page.locator('#review-parameters label').filter({ has: page.locator(`[data-param="${key}"]`) });
+      await expect(field).toContainText(label);
+      await expect(field.locator('.number-field > span')).toHaveText(unit);
+    }
+    if (topics[index].missingField) {
+      await page.locator(`[data-param="${topics[index].missingField}"]`).fill('2');
+    }
+    await page.getByRole('button', { name: '确认并求解' }).click();
+    await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
+    await expect(page.locator('#result-topic')).toHaveText(topics[index].title);
+    await expect(page.locator('#plot svg')).toContainText('时间（s）');
+    await expect(page.locator('#plot svg')).toContainText('位移（m）');
+
+    await page.getByRole('button', { name: /求解运动结果/ }).click();
+    await expect(page.locator('[data-series="main"]')).toHaveClass(/active/);
+    await expect(page.locator('.step').first()).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-legend="reference"]').click();
+    await expect(page.locator('[data-series="reference"]')).toHaveClass(/active/);
+    await expect(page.locator('.step').nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+    if (index === 0) {
+      await page.locator('[data-control="mass"]').fill('8');
+      await page.getByRole('button', { name: '应用参数' }).click();
+      await expect(page.locator('#answers strong').first()).toContainText('8');
+      await page.getByRole('button', { name: '恢复原题' }).click();
+      await expect(page.locator('[data-control="mass"]')).toHaveValue('2');
+      await expect(page.locator('#answers strong').first()).toContainText('2');
+    }
+
+    if (index < topics.length - 1) {
+      await page.getByRole('button', { name: '解另一题' }).click();
+    }
+  }
+});
