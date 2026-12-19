@@ -22,4 +22,6 @@ export const parameterUnits: Record<Topic, Record<string, string>> = {
   'sliding-friction': { frictionCoefficient: '1', mass: 'kg', gravity: 'm/s²' },
   'resistance-law': { length: 'm', diameter: 'mm' },
   'single-slit': { slitWidth: 'mm', wavelength: 'nm', screenDist: 'm' },
+  'vertical-circle-rod': { length: 'm', mass: 'kg', initialSpeed: 'm/s', gravity: 'm/s²' },
+  'vertical-circle-rope': { length: 'm', mass: 'kg', initialSpeed: 'm/s', gravity: 'm/s²' },
 };

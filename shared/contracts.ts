@@ -19,7 +19,9 @@ export type Topic =
   | 'collision-inelastic'
   | 'sliding-friction'
   | 'resistance-law'
-  | 'single-slit';
+  | 'single-slit'
+  | 'vertical-circle-rod'
+  | 'vertical-circle-rope';
 
 export interface Quantity {
   value: number;
