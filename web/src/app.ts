@@ -35,7 +35,7 @@ function clearError() {
   el.textContent = '';
 }
 
-async function parseText(text: string) {
+async function parseText(text: string, previousDraft?: ProblemDraft) {
   clearError();
   setBusy(true);
   try {
@@ -56,6 +56,18 @@ async function parseText(text: string) {
     if (!result.ok) {
       setError(`识别失败 ${result.error.code}：${result.error.message}`);
       setBusy(false);
+      return;
+    }
+    if (previousDraft) {
+      if (result.drafts.length !== 1) {
+        setError('请只保留当前一道题的完整题干，再重新识别。');
+        setBusy(false);
+        return;
+      }
+      const updated = { ...result.drafts[0], id: previousDraft.id, source: previousDraft.source, statement: text };
+      drafts = drafts.map(draft => draft.id === updated.id ? updated : draft);
+      setBusy(false);
+      openReview(updated);
       return;
     }
     drafts = result.drafts;
@@ -120,12 +132,17 @@ function openDraftSelection() {
 function openReview(draft: ProblemDraft) {
   reviewDraft = structuredClone(draft);
   $('review-statement').value = draft.statement;
+  const unknown = draft.topic === 'unknown';
+  $('review-submit').textContent = unknown ? '重新识别题干' : '确认并求解';
   const warning = $('warnings');
-  warning.hidden = draft.warnings.length === 0;
-  warning.innerHTML = draft.warnings.map(item => `<p>提示：${escapeHtml(item)}</p>`).join('');
+  const reviewWarnings = unknown
+    ? ['这道题还无法匹配当前支持的题型。请核对题干并补齐已知条件和所求量，再重新识别。']
+    : draft.warnings;
+  warning.hidden = reviewWarnings.length === 0;
+  warning.innerHTML = reviewWarnings.map(item => `<p>提示：${escapeHtml(item)}</p>`).join('');
   const questionWrap = $('questions');
-  questionWrap.hidden = false;
-  questionWrap.innerHTML = `<label>题目选项（可多选）</label>${draft.questions.map((question, index) => `<label class="check"><input type="checkbox" checked data-question="${escapeHtml(question)}"><span>${escapeHtml(question)}</span></label>`).join('')}`;
+  questionWrap.hidden = draft.questions.length === 0;
+  questionWrap.innerHTML = `<label>题目选项（可多选）</label>${draft.questions.map(question => `<label class="check"><input type="checkbox" checked data-question="${escapeHtml(question)}"><span>${escapeHtml(question)}</span></label>`).join('')}`;
   const params = $('review-parameters');
   const units = draft.topic === 'unknown' ? {} : parameterUnits[draft.topic];
   const fields = { ...units, ...Object.fromEntries(Object.entries(draft.parameters).map(([key, quantity]) => [key, quantity.unit])) };
@@ -208,6 +225,10 @@ $<HTMLButtonElement>('example').addEventListener('click', () => openOfflineExamp
 $<HTMLFormElement>('review-form').addEventListener('submit', event => {
   event.preventDefault();
   if (!reviewDraft) return;
+  if (reviewDraft.topic === 'unknown') {
+    void parseText($<HTMLTextAreaElement>('review-statement').value, reviewDraft);
+    return;
+  }
   const draft = structuredClone(reviewDraft);
   draft.statement = $('review-statement').value;
   draft.questions = [...document.querySelectorAll<HTMLInputElement>('#questions input:checked')].map(input => input.dataset.question ?? '');

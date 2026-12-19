@@ -120,3 +120,24 @@ test('第四批多题图可核对铜导线缺项、求解和恢复', async ({ pa
   await page.getByRole('button', { name: '恢复原题' }).click();
   await expect(result).toHaveText('0.04 Ω');
 });
+
+test('未匹配的轻杆题可核对和重新识别，且不会直接提交求解', async ({ page }) => {
+  const text = '如图，轻杆竖直放置，上端固定一小球，下端连接于水平地面上某固定点，杆可绕该点无摩擦转动。小球内部有质量不计的弹射装置。';
+  await page.goto('/');
+  await page.getByLabel('输入题目文字').fill(text);
+  await page.getByRole('button', { name: '识别文字题目' }).click();
+  await page.getByRole('button', { name: '选择这题' }).click();
+  await expect(page.locator('#warnings')).toContainText('无法匹配当前支持的题型');
+  await expect(page.getByRole('button', { name: '确认并求解' })).toBeHidden();
+  await expect(page.locator('#questions')).toBeHidden();
+  await page.locator('#review-statement').fill(text);
+  await page.getByRole('button', { name: '重新识别题干' }).click();
+  await expect(page.locator('#review-statement')).toHaveValue(text);
+  await expect(page.locator('#warnings')).toContainText('无法匹配当前支持的题型');
+
+  await page.locator('#review-statement').fill('物体初速度v0=5 m/s，以加速度a=2 m/s²匀变速运动t=3 s，求末速度和位移。');
+  await page.getByRole('button', { name: '重新识别题干' }).click();
+  await expect(page.locator('[data-param="initialVelocity"]')).toHaveValue('5');
+  await confirmProblem(page);
+  await expect(page.locator('#answers')).toContainText('11 m/s');
+});
