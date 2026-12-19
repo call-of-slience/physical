@@ -20,7 +20,7 @@ export interface TopicSpec {
   keywords: [RegExp, number][];
   params: ParamSpec[];
   /** 首批章节范围之外的题面须拒绝识别。 */
-  supported?: (text: string) => boolean;
+  supported?: (text: string, params?: Record<string, { value: number; unit: string }>) => boolean;
 }
 
 /** 静止出发的牛顿定律题不得再给出非零初速度。 */
@@ -41,9 +41,10 @@ function forceAngleOutsideRange(text: string): boolean {
   return !Number.isFinite(angle) || angle < 0 || angle > 180;
 }
 
-function collisionVelocitiesInWrongOrder(text: string): boolean {
-  const v1 = /(?:物体[一1]|v₁|v1).{0,12}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?\d+(?:\.\d+)?)/.exec(text);
-  const v2 = /(?:物体[二2]|v₂|v2).{0,12}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?\d+(?:\.\d+)?)/.exec(text);
+function collisionVelocitiesInWrongOrder(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
+  if (params?.v1 && params?.v2) return params.v1.value <= params.v2.value;
+  const v1 = /(?:物体[一1]|v₁|v1).{0,16}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/.exec(text);
+  const v2 = /(?:物体[二2]|v₂|v2).{0,16}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/.exec(text);
   if (v1 && v2) return Number(v1[1]) <= Number(v2[1]);
   return /(?:v1|v₁)\s*[<≤≤].{0,8}(?:v2|v₂)/u.test(text);
 }
@@ -61,6 +62,7 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'uniform-magnetic-field',
     keywords: [[/磁场/, 3], [/磁感应强度/, 2], [/电荷|带电|粒子/, 1]],
+    supported: (text) => !/(?:复合场|电磁复合场|电场.{0,80}磁场|磁场.{0,80}电场)/.test(text),
     params: [
       { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
       { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },
@@ -166,7 +168,8 @@ export const TOPICS: TopicSpec[] = [
       && /粒子|带电/.test(text)
       && /沿\+?x方向/.test(text)
       && /沿\+?y方向/.test(text)
-      && /忽略重力/.test(text),
+      && /忽略重力/.test(text)
+      && !/(?:复合场|电磁复合场|电场.{0,80}磁场|磁场.{0,80}电场)/.test(text),
     params: [
       { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },
       { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
@@ -215,10 +218,12 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'collision-elastic',
     keywords: [[/完全弹性碰撞|弹性碰撞/, 3], [/一维/, 2], [/碰撞前|碰撞后|碰撞/, 1]],
-    supported: (text) => /完全弹性碰撞|弹性碰撞/.test(text)
+    supported: (text, params) => /完全弹性碰撞|弹性碰撞/.test(text)
+      && /完全弹性碰撞/.test(text)
+      && !/(?:非弹性|非完全弹性|部分弹性|粘连|黏连|完全非弹性|恢复系数\s*[为=]?\s*(?:0|零))/u.test(text)
       && /一维|同一轴/.test(text)
       && /物体[一1].{0,12}左侧|左侧.{0,12}物体[一1]/.test(text)
-      && !collisionVelocitiesInWrongOrder(text),
+      && !collisionVelocitiesInWrongOrder(text, params),
     params: [
       { key: 'm1', unit: 'kg', label: '物体1质量', names: /^(?:物体1质量|物体一质量|m₁|m1)$/ },
       { key: 'm2', unit: 'kg', label: '物体2质量', names: /^(?:物体2质量|物体二质量|m₂|m2)$/ },
@@ -241,9 +246,12 @@ export const TOPICS: TopicSpec[] = [
   },
   {
     topic: 'em-combined-field',
-    keywords: [[/复合场|电磁复合场|磁场/, 3], [/沿\+?x方向|沿\+?y方向|沿\+?z方向/, 2], [/带电粒子|忽略重力/, 1]],
-    supported: (text) => /复合场|电磁复合场|磁场/.test(text)
+    keywords: [[/复合场|电磁复合场|电场.{0,80}磁场|磁场.{0,80}电场/, 3], [/沿\+?x方向|沿\+?y方向|沿\+?z方向/, 2], [/带电粒子|忽略重力|磁场/, 1]],
+    supported: (text) => /(?:复合场|电磁复合场|电场.{0,40}磁场|磁场.{0,40}电场)/.test(text)
       && /粒子|带电/.test(text)
+      && /电场|E\s*[=为是]|E_y|Ey/.test(text)
+      && /磁场|B\s*[=为是]|B_z|Bz/.test(text)
+      && /(?:电场.{0,30}磁场|磁场.{0,30}电场)/.test(text)
       && /沿\+?x方向/.test(text)
       && /沿\+?y方向/.test(text)
       && /沿\+?z方向/.test(text)

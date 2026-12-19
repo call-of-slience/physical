@@ -507,6 +507,50 @@ test('第三批题型：范围之外和相近题型不误判', async () => {
   }
 });
 
+test('弹性碰撞门槛：非弹性、粘连和非完全弹性碰撞明确拒绝', async () => {
+  const cases = [
+    '物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+    '物体1和物体2在一维轨道上发生完全非弹性碰撞并粘连，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+    '物体1和物体2在一维轨道上发生部分弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+  ];
+  for (const text of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, 'unknown');
+  }
+});
+
+test('碰撞速度关系使用已提取数值，支持负号和科学计数法', async () => {
+  const valid = await postJson({
+    text: '物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4e0 m/s，物体2质量m2=1 kg，碰前速度v2=-1e0 m/s，求碰后速度。',
+  });
+  const validResult = await json(valid);
+  assert.ok(validResult.ok);
+  assert.equal(validResult.drafts[0].topic, 'collision-elastic');
+  assert.deepEqual(validResult.drafts[0].parameters.v1, { value: 4, unit: 'm/s' });
+  assert.deepEqual(validResult.drafts[0].parameters.v2, { value: -1, unit: 'm/s' });
+
+  const invalid = await postJson({
+    text: '物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=-1e0 m/s，物体2质量m2=1 kg，碰前速度v2=4e0 m/s，求碰后速度。',
+  });
+  const invalidResult = await json(invalid);
+  assert.ok(invalidResult.ok);
+  assert.equal(invalidResult.drafts[0].topic, 'unknown');
+});
+
+test('复合场门槛：必须同时明确电场磁场且轴方向正确', async () => {
+  const cases = [
+    ['带电粒子沿+x方向射入匀强电场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，运动时间t=3 s，忽略重力，求末位置。', 'uniform-electric-field'],
+    ['带电粒子沿+x方向射入匀强磁场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求轨道半径。', 'uniform-magnetic-field'],
+    ['带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+x方向且Ex=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末位置。', 'unknown'],
+  ] as const;
+  for (const [text, topic] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+  }
+});
+
 test('第三批题型：多题拆分和题目数量上限', async () => {
   const statements = [
     '物体做匀速圆周运动，半径R=2 m，角速度ω=3 rad/s，质量m=4 kg，求线速度。',

@@ -16,7 +16,7 @@ export function normalizeText(input: string): string {
 }
 
 /** 数值的常见写法：小数、千分位、中文数字（支持到百位）。 */
-export const NUMBER_PATTERN = String.raw`\d+(?:\.\d+)?|[零一二两三四五六七八九十百]+`;
+export const NUMBER_PATTERN = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?|[零一二两三四五六七八九十百]+`;
 
 const CN_DIGITS: Record<string, number> = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 

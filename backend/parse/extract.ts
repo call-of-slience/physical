@@ -26,8 +26,11 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
   const rightPattern = new RegExp("^\\s{0,3}" + RIGHT_LINK + "(?:" + nameSource + ")(?![A-Za-z₀-₉])");
   for (const match of text.matchAll(new RegExp(NUMBER_PATTERN, "g"))) {
     const rawBefore = text.slice(0, match.index);
-    const negative = negativeSigns.test(rawBefore);
-    const before = negative ? rawBefore.replace(negativeSigns, "") : rawBefore;
+    const signInMatch = /^[-−－—–~～]/.test(match[0]);
+    const negative = !signInMatch && negativeSigns.test(rawBefore);
+    const before = (negative || signInMatch)
+      ? rawBefore.replace(/[-−－—–~～]+$/, "")
+      : rawBefore;
     const after = text.slice(match.index + match[0].length);
     const namedLeft = leftPattern.test(leftContext(before));
     const value = parseNumber(match[0]);
@@ -39,13 +42,11 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
     }
     // 依次尝试该参数的每一种单位写法（较长的在前），单位之后不能紧跟字母或数字，
     // 这样“m”不会误配“m/s”的前缀，而“20 m处”“20 m/s的”都能正确结束。
-    const unit = matchUnit(after, spec.unit);
-    if (!unit) continue;
-    const unitLength = UNIT_SPELLINGS[spec.unit].find((spelling) => after.replace(/^\s{0,3}/, "").replace(/\s*\/\s*/g, "/").replace(/(?<=[a-z])[y1](?=[a-z²2])/g, "/").startsWith(spelling))?.length;
-    const normalizedAfter = after.replace(/^\s{0,3}/, "").replace(/\s*\/\s*/g, "/").replace(/(?<=[a-z])[y1](?=[a-z²2])/g, "/");
-    const rightAfter = unitLength ? normalizedAfter.slice(unitLength).replace(/^\s{0,3}/, "") : after;
+    const matched = matchUnit(after, spec.unit);
+    if (!matched) continue;
+    const rightAfter = matched.remainder.replace(/^\s{0,3}/, "");
     if (!namedLeft && !rightPattern.test(rightAfter)) continue;
-    return { value: negative ? -value : value, unit };
+    return { value: (negative || signInMatch) ? -Math.abs(value) : value, unit: matched.unit };
   }
   return null;
 }
@@ -78,15 +79,17 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
 };
 
-/** 返回紧跟着数值的单位对应的规范单位；没有单位或单位不符时返回 null。 */
-function matchUnit(after: string, canonical: string): string | null {
+/** 返回规范单位和单位匹配后剩余的文字；没有单位或单位不符时返回 null。 */
+function matchUnit(after: string, canonical: string): { unit: string; remainder: string } | null {
   // OCR 常把单位里的“/”认成“y”或“1”，如“m/s”变成“mys”。只在单位字母之间还原。
   const rest = after
     .replace(/^\s{0,3}/, '')
     .replace(/\s*\/\s*/g, '/')
     .replace(/(?<=[a-z])[y1](?=[a-z²2])/g, '/');
   for (const spelling of UNIT_SPELLINGS[canonical]) {
-    if (rest.startsWith(spelling) && !/^[A-Za-z0-9²./]/.test(rest.slice(spelling.length))) return canonical;
+    if (rest.startsWith(spelling) && !/^[A-Za-z0-9²./]/.test(rest.slice(spelling.length))) {
+      return { unit: canonical, remainder: rest.slice(spelling.length) };
+    }
   }
   return null;
 }
