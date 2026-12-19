@@ -1,5 +1,34 @@
 import { test, expect } from '@playwright/test';
 
+test('只有主动选择 AI 识题才使用 AI 上传入口', async ({ page }) => {
+  const draft = {
+    id: 'photo-1',
+    source: 'photo',
+    statement: '轻杆绕固定点无摩擦转动。',
+    topic: 'unknown',
+    parameters: {},
+    questions: [],
+    warnings: [],
+  };
+  const image = { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') };
+  await page.route(/\/api\/parse(?:\/ai)?$/, route => route.fulfill({ json: { ok: true, drafts: [draft] } }));
+  await page.goto('/');
+  await expect(page.getByRole('radio', { name: '本地 OCR' })).toBeChecked();
+  const local = page.waitForRequest(request => new URL(request.url()).pathname === '/api/parse');
+  await page.locator('#file').setInputFiles(image);
+  await local;
+  await page.getByRole('button', { name: '返回输入' }).click();
+
+  await page.getByRole('radio', { name: 'AI 识题' }).check();
+  await expect(page.locator('#ai-photo-note')).toBeVisible();
+  const external = page.waitForRequest(request => new URL(request.url()).pathname === '/api/parse/ai');
+  await page.locator('#file').setInputFiles(image);
+  const upload = await external;
+  expect(upload.headers()['content-type']).toContain('multipart/form-data');
+  await page.getByRole('button', { name: '选择这题' }).click();
+  await expect(page.locator('#review-statement')).toHaveValue(draft.statement);
+});
+
 const draft = {
   id: 'api-projectile',
   source: 'text',

@@ -1,6 +1,8 @@
 // POST /api/parse 的测试：文本识题、照片 OCR、多题拆分、参数与警告、结构化错误。
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { handleParse } from './parse.ts';
 import { closeOcr } from './ocr/engine.ts';
@@ -16,12 +18,69 @@ function postJson(body: unknown): Promise<Response> {
   }));
 }
 
-function postPhoto(name: string, field = 'photo'): Promise<Response> {
+function postPhoto(name: string, field = 'photo', mode: 'local' | 'ai' = 'local'): Promise<Response> {
   const form = new FormData();
   const bytes = readFileSync(new URL(name, FIXTURES));
   form.append(field, new Blob([bytes], { type: name.endsWith('.png') ? 'image/png' : 'image/jpeg' }), name);
-  return handleParse(new Request(ENDPOINT, { method: 'POST', body: form }));
+  return handleParse(new Request(ENDPOINT, { method: 'POST', body: form }), mode);
 }
+
+test('AI 识题使用服务端配置，保留多题与未知题型并处理上游错误', async () => {
+  const keys = ['PHYSICAL_AI_BASE_URL', 'PHYSICAL_AI_MODEL', 'PHYSICAL_AI_API_KEY'];
+  const previous = keys.map(key => process.env[key]);
+  let upstreamStatus = 200;
+  let content = JSON.stringify([
+    '从高20 m处以10 m/s的速度水平抛出小球，取g=10 m/s²，求落地时间。',
+    '轻杆绕固定点无摩擦转动，杆长［看不清］。',
+  ]);
+  let received: { path?: string; auth?: string; body: string } | undefined;
+  const mock = createServer(async (request, response) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk);
+    received = { path: request.url, auth: request.headers.authorization, body: Buffer.concat(chunks).toString() };
+    response.writeHead(upstreamStatus, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  mock.listen(0, '127.0.0.1');
+  try {
+    await once(mock, 'listening');
+    process.env.PHYSICAL_AI_API_KEY = '';
+    const unconfigured = await postPhoto('projectile.png', 'photo', 'ai');
+    assert.equal(unconfigured.status, 503);
+    const address = mock.address();
+    assert.ok(address && typeof address !== 'string');
+    process.env.PHYSICAL_AI_BASE_URL = `http://127.0.0.1:${address.port}/custom/v1/`;
+    process.env.PHYSICAL_AI_MODEL = 'test-vision';
+    process.env.PHYSICAL_AI_API_KEY = 'test-token';
+    const result = await json(await postPhoto('projectile.png', 'photo', 'ai'));
+    assert.ok(result.ok);
+    assert.deepEqual(result.drafts.map(draft => draft.topic), ['horizontal-projectile', 'unknown']);
+    assert.equal(result.drafts[0].parameters.height.value, 20);
+    assert.ok(result.drafts[1].warnings.some(warning => warning.includes('模糊内容')));
+    assert.equal(received?.path, '/custom/v1/chat/completions');
+    assert.equal(received?.auth, 'Bearer test-token');
+    const request = JSON.parse(received!.body);
+    assert.equal(request.model, 'test-vision');
+    assert.match(request.messages[1].content[0].image_url.url, /^data:image\/jpeg;base64,/);
+
+    content = 'not JSON';
+    const invalid = await json(await postPhoto('projectile.png', 'photo', 'ai'));
+    assert.ok(!invalid.ok);
+    assert.equal(invalid.error.code, 'AI_INVALID_RESPONSE');
+    upstreamStatus = 429;
+    const limited = await postPhoto('projectile.png', 'photo', 'ai');
+    assert.equal(limited.status, 429);
+    const failure = await json(limited);
+    assert.ok(!failure.ok);
+    assert.equal(failure.error.code, 'AI_RATE_LIMIT');
+  } finally {
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    });
+    await new Promise<void>(resolve => mock.close(() => resolve()));
+  }
+});
 
 async function json(response: Response) {
   return response.json() as Promise<

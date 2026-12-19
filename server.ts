@@ -22,17 +22,20 @@ const server = createServer(async (incoming, outgoing) => {
   try {
     const url = new URL(incoming.url ?? '/', 'http://localhost');
     const method = incoming.method ?? 'GET';
-    if (url.pathname === '/api/parse' || url.pathname === '/api/solve') {
+    const aiParse = url.pathname === '/api/parse/ai';
+    if (aiParse || url.pathname === '/api/parse' || url.pathname === '/api/solve') {
       if (method !== 'POST') {
         response = parseError(405, 'METHOD_NOT_ALLOWED', '请使用 POST 请求。');
-      } else if (url.pathname === '/api/parse') {
+      } else if (aiParse && incoming.headers['sec-fetch-site'] === 'cross-site') {
+        response = parseError(403, 'CROSS_SITE_REQUEST', '请从物理随手解页面发起 AI 识题。');
+      } else if (aiParse || url.pathname === '/api/parse') {
         const request = new Request(url, {
           method,
           headers: incoming.headers as Record<string, string>,
           body: Readable.toWeb(incoming),
           duplex: 'half',
         } as RequestInit);
-        response = await handleParse(request);
+        response = await handleParse(request, aiParse ? 'ai' : 'local');
       } else {
         const chunks: Buffer[] = [];
         let size = 0;

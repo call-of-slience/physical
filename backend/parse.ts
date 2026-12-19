@@ -1,7 +1,8 @@
 // POST /api/parse：接收 JSON 文本或 multipart 照片，返回题目草稿（ParseResult）。
 import type { ParseResult, ProblemDraft } from '../shared/contracts.ts';
 import { MAX_PHOTO_BYTES, OcrError, preparePhoto, recognizeLines } from './ocr/engine.ts';
-import { parseLines } from './parse/draft.ts';
+import { buildDraft, parseLines } from './parse/draft.ts';
+import { recognizeWithVision, VisionError } from './ocr/vision.ts';
 
 /** 请求体上限：文本 64 KB，照片另按 MAX_PHOTO_BYTES 限制。 */
 export const MAX_TEXT_BYTES = 64 * 1024;
@@ -94,11 +95,14 @@ export function parseText(text: string): ProblemDraft[] | Response {
 }
 
 /** 处理 POST /api/parse。 */
-export async function handleParse(request: Request): Promise<Response> {
+export async function handleParse(request: Request, mode: 'local' | 'ai' = 'local'): Promise<Response> {
   if (request.method !== 'POST') {
     return parseError(405, 'METHOD_NOT_ALLOWED', '请使用 POST 请求。');
   }
   const type = (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (mode === 'ai' && type !== 'multipart/form-data') {
+    return parseError(415, 'UNSUPPORTED_MEDIA_TYPE', 'AI 识题需要上传题目照片。');
+  }
   if (type !== 'application/json' && type !== 'multipart/form-data') {
     return parseError(415, 'UNSUPPORTED_MEDIA_TYPE', '请求需要是 application/json 或 multipart/form-data。');
   }
@@ -120,6 +124,23 @@ export async function handleParse(request: Request): Promise<Response> {
   if (photo instanceof Response) return photo;
   if (photo.byteLength === 0) return parseError(422, 'EMPTY_PHOTO', '上传的照片是空文件。');
   if (photo.byteLength > MAX_PHOTO_BYTES) return parseError(413, 'PAYLOAD_TOO_LARGE', '照片不能超过 10 MB。');
+
+  if (mode === 'ai') {
+    try {
+      const statements = await recognizeWithVision(photo);
+      if (!statements.length) return parseError(422, 'NO_TEXT_FOUND', 'AI 没有从照片中读出题目。');
+      const drafts = statements.map((statement, index) => {
+        const draft = buildDraft({ text: statement.replace(/\s+/g, ' '), number: '' }, 'photo', index);
+        if (statement.includes('［看不清］')) draft.warnings.push('照片有模糊内容，请按原题核对并补录。');
+        return draft;
+      });
+      return ok(drafts);
+    } catch (error) {
+      if (error instanceof VisionError) return parseError(error.status, error.code, error.message);
+      if (error instanceof OcrError) return parseError(422, error.code, error.message);
+      return parseError(502, 'AI_FAILED', 'AI 识题失败，请重试或切回本地 OCR。');
+    }
+  }
 
   let lines: { text: string; confidence: number }[];
   try {

@@ -64,7 +64,7 @@ export function buildDraft(item: SplitItem, source: ProblemDraft['source'], inde
   let parameters: Record<string, Quantity> = {};
   let topic: Topic | 'unknown' = 'unknown';
   if (!spec) {
-    warnings.push('无法判断题型，请从支持的题型中选择。');
+    warnings.push('无法判断题型，请核对题干和已知条件。');
   } else {
     topic = spec.topic;
     const extracted = extractParams(statement, spec);

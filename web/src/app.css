@@ -25,6 +25,11 @@ main { max-width: 1120px; margin: auto; padding: 28px 20px; }
 .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
 .card { min-width: 0; border: 1px solid #d1dbee; border-radius: 12px; background: #fff; padding: 22px; }
 .photo { border-top: 4px solid #365bb3; }
+.recognition-mode { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.recognition-mode legend { font-weight: 750; }
+.recognition-mode label { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; cursor: pointer; }
+.recognition-mode input { accent-color: #365bb3; }
+#ai-photo-note { margin: 0 0 8px; font-size: .875rem; }
 .card h2 { font-size: 1.15rem; }
 .card > h1 { margin: 0 0 18px; line-height: 1.22; }
 .card h2 { margin-top: 0; }

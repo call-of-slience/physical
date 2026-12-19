@@ -83,12 +83,13 @@ async function parseText(text: string, previousDraft?: ProblemDraft) {
 }
 
 async function parsePhoto(file: File) {
+  const ai = document.querySelector<HTMLInputElement>('input[name="photo-mode"][value="ai"]')?.checked;
   clearError();
-  setBusy(true, '正在读取照片…');
+  setBusy(true, ai ? '正在用 AI 识别照片…' : '正在读取照片…');
   try {
     const form = new FormData();
     form.append('photo', file);
-    const response = await fetch('/api/parse', { method: 'POST', body: form });
+    const response = await fetch(ai ? '/api/parse/ai' : '/api/parse', { method: 'POST', body: form });
     if (!response.ok) {
       let detail = '';
       try {
@@ -212,12 +213,19 @@ $<HTMLFormElement>('text-form').addEventListener('submit', event => {
 
 $<HTMLButtonElement>('camera-button').addEventListener('click', () => $('camera').click());
 $<HTMLButtonElement>('file-button').addEventListener('click', () => $('file').click());
+document.querySelectorAll<HTMLInputElement>('input[name="photo-mode"]').forEach(input => {
+  input.addEventListener('change', () => {
+    $('ai-photo-note').hidden = input.value !== 'ai';
+  });
+});
 $<HTMLInputElement>('camera').addEventListener('change', event => {
   const file = (event.target as HTMLInputElement).files?.[0];
+  $<HTMLInputElement>('camera').value = '';
   if (file) void parsePhoto(file);
 });
 $<HTMLInputElement>('file').addEventListener('change', event => {
   const file = (event.target as HTMLInputElement).files?.[0];
+  $<HTMLInputElement>('file').value = '';
   if (file) void parsePhoto(file);
 });
 $<HTMLButtonElement>('example').addEventListener('click', () => openOfflineExample());
@@ -484,7 +492,7 @@ if ('serviceWorker' in navigator) {
 function escapeHtml(value: string) {
   const el = document.createElement('div');
   el.textContent = value;
-  return el.innerHTML;
+  return el.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function formatNumber(value: number) {

@@ -26,6 +26,12 @@
         <section class="card photo">
           <h2>题目照片</h2>
           <p>拍清题干和已知条件，一张图可包含多道题。</p>
+          <fieldset class="recognition-mode">
+            <legend>识题方式</legend>
+            <label><input type="radio" name="photo-mode" value="local" checked> 本地 OCR</label>
+            <label><input type="radio" name="photo-mode" value="ai" aria-describedby="ai-photo-note"> AI 识题</label>
+          </fieldset>
+          <p id="ai-photo-note" hidden>AI 识题会把照片发送到电脑端配置的服务商。</p>
           <div class="actions"><button id="camera-button" class="primary">拍照识题</button><button id="file-button">选择图片</button></div>
           <input id="camera" type="file" accept="image/*" capture="environment" hidden>
           <input id="file" type="file" accept="image/*" hidden>

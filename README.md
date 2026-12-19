@@ -11,10 +11,24 @@ npm.cmd --prefix solver ci
 npm.cmd --prefix backend ci
 npm.cmd --prefix web ci
 npm.cmd --prefix web run build
-node server.ts
+node --env-file-if-exists=.env server.ts
 ```
 
 在浏览器打开 `http://127.0.0.1:4174`。可用 `HOST` 和 `PORT` 环境变量修改监听地址与端口。手机上验证 PWA 安装和离线访问时，请使用 HTTPS 提供服务。
+
+## AI 识题配置
+
+将 `.env.example` 复制为项目根目录的 `.env`，填写：
+
+| 配置 | 内容 |
+| --- | --- |
+| `PHYSICAL_AI_BASE_URL` | 服务商的兼容 API 根地址，通常以 `/v1` 结尾。也接受完整 `/chat/completions` 地址。远程地址使用 HTTPS，本机服务可使用 HTTP。 |
+| `PHYSICAL_AI_MODEL` | 服务商提供的支持图片输入的模型标识。 |
+| `PHYSICAL_AI_API_KEY` | 服务商的密钥。该文件由 Git 忽略，密钥只在服务端读取。 |
+
+修改后用 `node --env-file-if-exists=.env server.ts` 重启。手机页面选择 **AI 识题** 后上传照片，服务会向配置的服务商发送图片，通过 OpenAI 兼容的 Chat Completions 接口转写题干，再走当前题型判断与核对流程。选择 **本地 OCR** 时，照片只在本机处理。两种模式共用现有求解范围。
+
+AI 识题面向本地或受信任的测试网络。连接到此服务的人可以使用已配置的 AI 接口。
 
 先完成上述构建，随后停止手动启动的服务，让浏览器测试自行启动服务：
 
