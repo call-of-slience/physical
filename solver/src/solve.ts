@@ -13,6 +13,10 @@ import { solveUniformLinear } from './topics/uniform-linear.ts';
 import { solveUniformElectricField } from './topics/uniform-electric-field.ts';
 import { solveSpringOscillator } from './topics/spring-oscillator.ts';
 import { solveInclinedPlane } from './topics/inclined-plane.ts';
+import { solveUniformCircularMotion } from './topics/uniform-circular-motion.ts';
+import { solveCollisionElastic } from './topics/collision-elastic.ts';
+import { solveForceComposition } from './topics/force-composition.ts';
+import { solveEmCombinedField } from './topics/em-combined-field.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -57,6 +61,14 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
             return solveSpringOscillator(draft);
         case 'inclined-plane':
             return solveInclinedPlane(draft);
+        case 'uniform-circular-motion':
+            return solveUniformCircularMotion(draft);
+        case 'collision-elastic':
+            return solveCollisionElastic(draft);
+        case 'force-composition':
+            return solveForceComposition(draft);
+        case 'em-combined-field':
+            return solveEmCombinedField(draft);
         case 'unknown':
             return fail('UNKNOWN_TOPIC', '未能识别题型，无法求解');
         default:

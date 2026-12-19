@@ -15,7 +15,11 @@ export type SupportedTopic =
     | 'uniform-linear'
     | 'uniform-electric-field'
     | 'spring-oscillator'
-    | 'inclined-plane';
+    | 'inclined-plane'
+    | 'uniform-circular-motion'
+    | 'collision-elastic'
+    | 'force-composition'
+    | 'em-combined-field';
 
 export interface ParameterSpec {
     readonly key: string;
@@ -118,6 +122,39 @@ export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
         { key: 'angle', label: '斜面倾角', unit: '°', min: 0.1, max: 90, step: 0.1, sign: 'positive' },
         { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' },
         { key: 'duration', label: '运动时长', unit: 's', min: 0.1, max: 100, step: 0.1, sign: 'positive' }
+    ],
+    // 角速度必须大于 0：core 对 ω = 0 不报错，但周期 T = 2π/ω 为无穷大
+    'uniform-circular-motion': [
+        { key: 'radius', label: '半径', unit: 'm', min: 0.01, max: 100, step: 0.01, sign: 'positive' },
+        { key: 'angularVelocity', label: '角速度', unit: 'rad/s', min: 0.01, max: 1000, step: 0.01, sign: 'positive' },
+        { key: 'mass', label: '质量', unit: 'kg', min: 0.01, max: 1000, step: 0.01, sign: 'positive' }
+    ],
+    // 质量下限 0.001 kg 与 core 一致；速度带符号，沿同一轴（+x 向右）
+    'collision-elastic': [
+        { key: 'm1', label: '物体 1 质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'm2', label: '物体 2 质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'v1', label: '物体 1 碰前速度', unit: 'm/s', min: -100, max: 100, step: 0.1, sign: 'signed' },
+        { key: 'v2', label: '物体 2 碰前速度', unit: 'm/s', min: -100, max: 100, step: 0.1, sign: 'signed' }
+    ],
+    // 夹角范围 0° ~ 180° 与 core 一致；分力 1 沿 +x
+    'force-composition': [
+        { key: 'f1', label: '分力 1', unit: 'N', min: 0.1, max: 1000, step: 0.1, sign: 'positive' },
+        { key: 'f2', label: '分力 2', unit: 'N', min: 0.1, max: 1000, step: 0.1, sign: 'positive' },
+        { key: 'angleDeg', label: '两分力夹角', unit: '°', min: 0, max: 180, step: 1, sign: 'nonnegative' }
+    ],
+    // 电场沿 y、磁场沿 z，都可以取负（符号表示方向）。磁场不能为 0：core 的 em-combined-field
+    // 在 B = 0 时退化为纯电场偏转，与匀强电场题重复，题目名称中的「复合场」不再成立。
+    // 电场可以为 0：只加磁场时粒子做匀速圆周运动，仍属于复合场模型的适用范围。
+    // 质量下限 1e-31 kg，覆盖电子（约 9.11×10⁻³¹ kg），与磁场题、电场题一致。
+    'em-combined-field': [
+        // 电荷量范围与匀强电场题一致（后端代表题使用 q = −3 C）
+        { key: 'charge', label: '电荷量', unit: 'C', min: -10, max: 10, step: 1e-19, sign: 'nonzero' },
+        { key: 'mass', label: '质量', unit: 'kg', min: 1e-31, max: 100, step: 1e-31, sign: 'positive' },
+        { key: 'electricFieldY', label: '电场强度', unit: 'N/C', min: -1e6, max: 1e6, step: 1, sign: 'signed' },
+        { key: 'magneticFieldZ', label: '磁感应强度', unit: 'T', min: -10, max: 10, step: 0.001, sign: 'nonzero' },
+        { key: 'speed', label: '初速度', unit: 'm/s', min: 1e-3, max: 3e7, step: 1e-3, sign: 'positive' },
+        // 下限 1 μs：同匀强电场题，带电粒子的偏转发生在微秒量级
+        { key: 'duration', label: '运动时长', unit: 's', min: 1e-6, max: 100, step: 1e-6, sign: 'positive' }
     ]
 };
 
