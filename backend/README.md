@@ -83,6 +83,12 @@ node scripts/make-fixtures.mjs
 | 轻杆 | `小球固定在无质量刚性轻杆的一端，绕光滑固定轴在竖直平面内做圆周运动。小球从最低点以切向初速度v0=6 m/s出发，杆长L=1 m，小球质量m=0.5 kg，取重力加速度g=10 m/s²，求最高点速度和杆对球的作用力。` | `vertical-circle-rod`；提取杆长 `1 m`、质量 `0.5 kg`、初速度 `6 m/s`、重力加速度 `10 m/s²`。 |
 | 轻绳 | `质量m=0.2 kg的小球系于轻绳末端，绳长L=0.8 m，在重力作用下于竖直平面内绕固定点做圆周运动。小球从最低点以初速度v0=5 m/s沿切线运动，取g=10 m/s²，求最高点速度和绳拉力。` | `vertical-circle-rope`；提取绳长 `0.8 m`、质量 `0.2 kg`、初速度 `5 m/s`、重力加速度 `10 m/s²`。 |
 
-竖直静止释放、脱离轻杆后落地、弹射或分裂的复合题应为 `unknown`。真实 OCR 验收图片 `fixtures/vertical-circle.png` 同时包含轻杆和轻绳题；测试还覆盖缺项警告及题号多题拆分。
+验收图 `fixtures/vertical-circle.png` 同时包含轻杆和轻绳题。测试也覆盖缺项提醒、题号拆分和超出最低点模型范围的题面。
+
+## 轻杆脱杆与反弹分裂
+
+`rod-release` 识别地面支点、最高点微扰下摆、杆力为零脱离的题目。`rod-release-split` 另外要求给出反弹条件和两个部分与反弹速度的等夹角。两类均保留共用题干的各小问。未给具体数值时，核对页可留空，以符号求解。
+
+小图首次无法匹配时，服务尝试已安装的中文 OCR 模型。核对页展示原图，并提示可能有误的字词和符号。`fixtures/rod-release-small.png` 是独立生成的低分辨率回归题图。
 
 其余章节的接入顺序建议：先完成已有题型的求解器和参数控件，再依次接入 `uniform-accelerated`、`newton-second-law`、`circuit`、`gas-law-isothermal`、`double-slit-interference`、`photoelectric-threshold`；每章应先补充手算边界和求解验收，再扩展识别关键词与 OCR 图片。

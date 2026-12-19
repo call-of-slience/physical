@@ -20,7 +20,7 @@ export function parseError(status: number, code: string, message: string): Respo
 }
 
 /** 读取请求体，超过上限时拒绝。 */
-async function readBody(request: Request, limit: number): Promise<Uint8Array | Response> {
+async function readBody(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | Response> {
   if (Number(request.headers.get('content-length')) > limit) {
     return parseError(413, 'PAYLOAD_TOO_LARGE', '上传的内容过大。');
   }
@@ -69,7 +69,7 @@ async function parseJsonBody(body: Uint8Array): Promise<{ text: string } | Respo
 }
 
 /** multipart 表单中的 photo 文件。 */
-async function parseMultipartBody(request: Request, body: Uint8Array): Promise<Uint8Array | Response> {
+async function parseMultipartBody(request: Request, body: Uint8Array<ArrayBuffer>): Promise<Uint8Array | Response> {
   const type = request.headers.get('content-type') ?? '';
   const boundary = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(type);
   if (!boundary) return parseError(400, 'INVALID_REQUEST', 'multipart 请求缺少 boundary。');

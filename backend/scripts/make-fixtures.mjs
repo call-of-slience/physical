@@ -7,6 +7,23 @@ import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', 'fixtures');
 
+/** 独立生成低清多小问题图，不保存用户的照片。 */
+async function makeSmallRodQuestion() {
+  const lines = [
+    '轻杆竖直放置，上端固定一个小球，下端固定在地面。',
+    '小球由静止开始下摆。当杆力为零时小球脱离轻杆。',
+    '（1）求落地速度。',
+    '（2）求落地角的正切值。',
+    '（3）小球与地面弹性碰撞后分裂成两部分，',
+    '两部分速度方向均与反弹速度成相同角度。',
+    '求能量最小且同时落地时的落点间距。',
+  ];
+  const text = lines.map((line, i) => `<text x="32" y="${60 + i * 65}" font-family="Microsoft YaHei" font-size="40">${line}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520"><rect width="1200" height="520" fill="white"/>${text}</svg>`;
+  const full = await sharp(Buffer.from(svg)).png().toBuffer();
+  await sharp(full).resize(315).png().toFile(join(out, 'rod-release-small.png'));
+}
+
 export const PROJECTILE = ['1. 从高20 m处以10 m/s的速度水平抛出小球，', '取g=10 m/s²，求落地时间和水平射程。'];
 export const MAGNETIC = ['2. 一质量为m=0.1 kg、电荷量q=0.05 C的小球，', '以v=4 m/s的速度垂直进入磁感应强度B=0.5 T', '的匀强磁场，求小球在磁场中运动的轨道半径。'];
 export const REFRACTION = ['3. 一束光从空气射入折射率n=1.5的透明介质，', '入射角为30°，求折射角。'];
@@ -60,6 +77,8 @@ async function photoLike(image, { angle = -0.6, blur = 0.6, brightness = 0.97, q
   return image.rotate(angle, { background: '#f6f3ec' }).blur(blur).modulate({ brightness }).jpeg({ quality, chromaSubsampling: '4:2:0' }).toBuffer();
 }
 
+await makeSmallRodQuestion();
+if (process.argv.includes('--rod-only')) process.exit(0);
 await page([PROJECTILE]).png().toFile(join(out, 'projectile.png'));
 await page([MAGNETIC]).png().toFile(join(out, 'magnetic.png'));
 await page([REFRACTION]).png().toFile(join(out, 'refraction.png'));

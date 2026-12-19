@@ -10,15 +10,17 @@ const LINK = String.raw`(?:为|是|等于|约为|约|取|[=<>:：]|\s){0,4}`;
 /**
  * 数值左侧（跳过“为”“是”“=”等连接词）紧邻的文字。
  */
-function leftContext(before: string): string {
-  return before.replace(new RegExp(LINK + "$"), "");
+const ASSIGNMENT = LINK.replace('[=<>:：]', '[=:：]');
+
+function leftContext(before: string, allowOcrComparison: boolean): string {
+  return before.replace(new RegExp((allowOcrComparison ? LINK : ASSIGNMENT) + "$"), "");
 }
 
 /** 数值与其右侧名称之间的文字，如“10 m/s 的速度”中的“的”。 */
 const RIGHT_LINK = String.raw`(?:的|之)?\s{0,2}`;
 
 /** 返回参数在题面中的数值和单位；找不到时返回 null。 */
-export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
+export function findQuantity(text: string, spec: ParamSpec, { allowOcrComparison = true } = {}): Quantity | null {
   const nameSource = spec.names.source.replace(/^\^/, "").replace(/\$$/, "");
   const leftPattern = new RegExp(nameSource + "$");
   const negativeSigns = /[-−－—–~～]+$/;
@@ -32,12 +34,13 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
       ? rawBefore.replace(/[-−－—–~～]+$/, "")
       : rawBefore;
     const after = text.slice(match.index + match[0].length);
-    const namedLeft = leftPattern.test(leftContext(before));
+    const namedLeft = leftPattern.test(leftContext(before, allowOcrComparison));
     const value = parseNumber(match[0]);
     if (value === null) continue;
     if (spec.unitless) {
       // 无单位的参数（折射率）：右侧不能紧跟数字或单位。
       if (!namedLeft || /^\s*[\dA-Za-z°]/.test(after)) continue;
+      if (!allowOcrComparison && /^\s*[/:]/.test(after)) continue;
       return { value, unit: spec.unit };
     }
     // 依次尝试该参数的每一种单位写法（较长的在前），单位之后不能紧跟字母或数字，

@@ -125,11 +125,21 @@ test('最高点释放支持纯脱杆和带数值的反弹分裂', async () => {
   });
 });
 
+test('分裂半角范围不是已知数值，质量比可用比例表示', async () => {
+  const result = await json(await postJson({ text: releaseStem + releaseQuestions
+    .replace('0<θ<π/2', '0°＜θ＜90°')
+    .replace('之比为k', '之比为k=2:3') }));
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'rod-release-split');
+  assert.deepEqual(result.drafts[0].parameters, { massRatio: { value: 2 / 3, unit: '1' } });
+});
+
 test('不符合零杆力脱离或空间分裂条件的题目不套用公式', async () => {
   for (const text of [
     releaseStem.replace('为0时', '为10 N时'),
     releaseStem.replace('不计空气阻力', '考虑空气阻力'),
     releaseStem.replace('无摩擦', '有摩擦'),
+    releaseStem.replace('水平地面的固定点', '离地高度为h的固定点') + '求首次落地速率。',
     releaseStem + releaseQuestions.replace('方向相反', '方向相同'),
     releaseStem + releaseQuestions.replace('水平方向分速度相等', '水平分速度减半'),
     releaseStem + releaseQuestions + '分裂后仍在原竖直平面内运动。',
@@ -146,6 +156,18 @@ test('最低点题可以忽略空气阻力，并提示缺少的重力加速度',
   assert.ok(result.ok);
   assert.equal(result.drafts[0].topic, 'vertical-circle-rod');
   assert.deepEqual(result.drafts[0].warnings, ['未识别到重力加速度，请补充。']);
+});
+
+test('低清小图改用本地中文模型，一张题图的三个小问保留在同一份草稿', async () => {
+  const result = await json(await postPhoto('rod-release-small.png'));
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 1);
+  const [draft] = result.drafts;
+  assert.equal(draft.topic, 'rod-release-split');
+  assert.equal(draft.source, 'photo');
+  assert.equal(draft.questions.length, 4);
+  assert.deepEqual(draft.parameters, {});
+  assert.ok(draft.warnings.some(item => item.includes('图片较小')));
 });
 
 test('文本单题：平抛题提取全部参数和求解要求', async () => {

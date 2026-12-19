@@ -84,7 +84,7 @@ export async function preparePhoto(bytes: Uint8Array): Promise<Buffer> {
   try {
     const image = sharp(bytes, { limitInputPixels: MAX_PHOTO_PIXELS });
     const meta = await image.metadata();
-    if (!meta.width || !meta.height || meta.pages > 1) throw new Error('unsupported image');
+    if (!meta.width || !meta.height || (meta.pages ?? 1) > 1) throw new Error('unsupported image');
     // 文字过小时识别率明显下降，因此把短边不足 1200 像素的图片放大到该尺寸，最多放大 2 倍。
     const scale = Math.min(2, Math.max(1, 1200 / Math.min(meta.width, meta.height)));
     return await image
