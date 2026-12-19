@@ -36,16 +36,19 @@ function solveVerticalCircle(draft: ProblemDraft, modelType: ConstraintType, top
     if (typeof passesTop !== 'boolean') {
         return fail('CORE_INCONSISTENT', '引擎未返回是否通过最高点的判定');
     }
-    if (!passesTop) {
+    const criticalFactor = modelType === 'rod' ? 4 : 5;
+    const criticalSpeed = Math.sqrt(criticalFactor * gravity * length);
+    // core 使用固定绝对容差。小半径时需避免刚低于临界值的绳出现负拉力。
+    if (!passesTop || initialSpeed < criticalSpeed * (1 - 8 * Number.EPSILON)) {
         const ropeDetached = modelType === 'rope'
             && outcome.result.keyframes.some(keyframe => keyframe.label === '脱离圆周');
         return fail(
             'UNSOLVABLE',
             modelType === 'rod'
-                ? '轻杆模型的最低点初速度未达到 v₀ ≥ √(4gr) 临界条件，无法到达最高点；不报告最高点速率或杆力，也不生成最高点图线。'
+                ? `最低点初速度不足，无法到达最高点。轻杆的临界速度为 √(4gr) ≈ ${fmt(criticalSpeed)} m/s。`
                 : ropeDetached
-                    ? '轻绳在到达最高点前张力降为零并松弛，无法保持绷紧通过最高点（需 v₀ ≥ √(5gr)）；不报告最高点速率或绳拉力，也不生成最高点图线。'
-                    : '轻绳模型的初速度不足以到达最高点，不能判断最高点速率或绳拉力；需 v₀ ≥ √(5gr)，不生成最高点图线。'
+                    ? `轻绳在最高点前松弛，无法保持绷紧通过最高点。最低点临界速度为 √(5gr) ≈ ${fmt(criticalSpeed)} m/s。`
+                    : `轻绳模型的初速度不足以到达最高点。最低点临界速度为 √(5gr) ≈ ${fmt(criticalSpeed)} m/s。`
         );
     }
 
@@ -59,12 +62,10 @@ function solveVerticalCircle(draft: ProblemDraft, modelType: ConstraintType, top
     const topSpeed = Math.abs(topSpeedSq) <= speedTolerance ? 0 : rawTopSpeed;
     const signedConstraintForce = normalizeZero(constraintForce, mass * gravity);
 
-    const criticalFactor = modelType === 'rod' ? 4 : 5;
-    const criticalSpeed = Math.sqrt(criticalFactor * gravity * length);
     const constraintLabel = modelType === 'rod' ? '杆力' : '绳拉力';
     const forceFormula = modelType === 'rod' ? 'N_top = m(v_top²/r − g)' : 'T_top = m(v_top²/r − g)';
     const sceneId = 'constraint-force-angle';
-    const scene = buildScene(outcome.result, modelType);
+    const scene = buildScene(outcome.result, modelType, signedConstraintForce);
     if (!scene) return fail('CORE_INCONSISTENT', '引擎未返回有效的约束力-角度图线');
 
     return {
@@ -86,12 +87,14 @@ function solveVerticalCircle(draft: ProblemDraft, modelType: ConstraintType, top
                     formula: modelType === 'rod'
                         ? `v₀,crit = √(4gr) = √(4×${fmt(gravity)}×${fmt(length)}) = ${fmt(criticalSpeed)} m/s`
                         : `v₀,crit = √(5gr) = √(5×${fmt(gravity)}×${fmt(length)}) = ${fmt(criticalSpeed)} m/s`,
-                    seriesIds: []
+                    seriesIds: [sceneId]
                 },
                 {
                     id: 'top-speed',
                     title: '求最高点速率',
-                    explanation: '小球能到达最高点，最高点速率由机械能守恒确定。',
+                    explanation: topSpeed === 0
+                        ? '这是轻杆的临界极限。理想情况下小球无限接近最高点，速率趋于零。要实际越过该点，初速度需大于临界值。'
+                        : '小球能到达最高点，最高点速率由机械能守恒确定。',
                     formula: `v_top = √(v₀²−4gr) = ${fmt(topSpeed)} m/s`,
                     seriesIds: [sceneId]
                 },
@@ -144,7 +147,7 @@ function topConstraintForce(result: SimulationResult, modelType: ConstraintType)
     return -force.vector.y;
 }
 
-function buildScene(result: SimulationResult, modelType: ConstraintType): SceneData | null {
+function buildScene(result: SimulationResult, modelType: ConstraintType, topForce: number): SceneData | null {
     const points = result.charts.tension_angle?.points;
     if (!points || points.length === 0 || points.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.y))) {
         return null;
@@ -160,7 +163,10 @@ function buildScene(result: SimulationResult, modelType: ConstraintType): SceneD
             id: 'constraint-force-angle',
             label: `${label}-角度`,
             kind: 'trajectory',
-            points: points.map(point => ({ x: point.x, y: normalizeZero(point.y) }))
+            // core 的等间隔角度网格不一定经过 π，插入受力图给出的确切最高点。
+            points: [...points.filter(point => point.x !== Math.PI), { x: Math.PI, y: topForce }]
+                .sort((a, b) => a.x - b.x)
+                .map(point => ({ x: point.x, y: normalizeZero(point.y) }))
         }]
     };
 }

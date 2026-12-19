@@ -12,6 +12,8 @@ import { makeDraft, q } from './helpers.ts';
  */
 
 const BASE: Record<string, Record<string, Quantity>> = {
+    'rod-release': { length: q(1, 'm'), gravity: q(10, 'm/s²') },
+    'rod-release-split': { length: q(1, 'm'), gravity: q(10, 'm/s²'), mass: q(2, 'kg'), angle: q(30, 'deg'), massRatio: q(2, '1') },
     'horizontal-projectile': { height: q(20, 'm'), speed: q(10, 'm/s'), gravity: q(10, 'm/s²') },
     'uniform-magnetic-field': { mass: q(2, 'kg'), charge: q(1, 'C'), speed: q(3, 'm/s'), field: q(4, 'T') },
     'plane-refraction': { n1: q(1.5, ''), n2: q(1, ''), angle: q(30, '°') },

@@ -90,6 +90,14 @@ describe('竖直圆周：轻绳单向约束', () => {
         expect(answersOf(result)['最高点速率']).toBeCloseTo(Math.sqrt(g * r), 12);
         expect(answersOf(result)['最高点绳拉力']).toBeCloseTo(0, 12);
         expectLinkedFiniteScene(result);
+        if (result.ok) expect(result.solution.scene.series[0]!.points).toContainEqual({ x: Math.PI, y: 0 });
+    });
+
+    it('小尺度参数略低于绳临界值时不能返回负拉力', () => {
+        const test = draft('vertical-circle-rope', Math.sqrt(0.005 - 1e-10), {
+            length: q(0.01, 'm'), gravity: q(0.1, 'm/s²')
+        });
+        expect(solveProblem(test)).toMatchObject({ ok: false, error: { code: 'UNSOLVABLE' } });
     });
 
     it('低于 √(5gr) 时明确说明绳不能保持绷紧且不返回最高点图线', () => {

@@ -22,6 +22,7 @@ import { solveSlidingFriction } from './topics/sliding-friction.ts';
 import { solveResistanceLaw } from './topics/resistance-law.ts';
 import { solveSingleSlit } from './topics/single-slit.ts';
 import { solveVerticalCircleRod, solveVerticalCircleRope } from './topics/vertical-circle.ts';
+import { solveRodRelease } from './topics/rod-release.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -40,6 +41,9 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
     }
 
     switch (draft.topic) {
+        case 'rod-release':
+        case 'rod-release-split':
+            return solveRodRelease(draft, draft.topic);
         case 'horizontal-projectile':
             return solveProjectile(draft);
         case 'uniform-magnetic-field':

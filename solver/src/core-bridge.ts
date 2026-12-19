@@ -2,35 +2,12 @@ import { PhysicsError, solveProblem as coreSolveProblem } from 'physics-core';
 import type { PhysicsProblem, SimulationResult } from 'physics-core';
 import type { SolveResult } from '../../shared/contracts.ts';
 
-export type Topic =
-    | 'horizontal-projectile'
-    | 'uniform-magnetic-field'
-    | 'plane-refraction'
-    | 'uniform-accelerated'
-    | 'newton-second-law'
-    | 'circuit'
-    | 'gas-law-isothermal'
-    | 'double-slit-interference'
-    | 'photoelectric-threshold'
-    | 'uniform-linear'
-    | 'uniform-electric-field'
-    | 'spring-oscillator'
-    | 'inclined-plane'
-    | 'uniform-circular-motion'
-    | 'collision-elastic'
-    | 'force-composition'
-    | 'em-combined-field'
-    | 'collision-inelastic'
-    | 'sliding-friction'
-    | 'resistance-law'
-    | 'single-slit'
-    | 'vertical-circle-rod'
-    | 'vertical-circle-rope';
+export type { Topic } from '../../shared/contracts.ts';
 
 /**
  * 调用 physics-core 的求解入口。
  *
- * 所有物理计算都交给 core；适配器只负责翻译输入与输出。
+ * 适配器和分阶段模型复用同一个 core 入口。
  * core 抛出的 PhysicsError 在这里被翻译成 SolveResult 的失败分支，
  * 因此本模块及其调用方都不会向上一层抛出异常。
  */

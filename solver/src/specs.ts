@@ -2,30 +2,12 @@
 
 import type { ProblemDraft, Quantity, SolveResult, SolvedProblem } from '../../shared/contracts.ts';
 
-export type SupportedTopic =
-    | 'horizontal-projectile'
-    | 'uniform-magnetic-field'
-    | 'plane-refraction'
-    | 'uniform-accelerated'
-    | 'newton-second-law'
-    | 'circuit'
-    | 'gas-law-isothermal'
-    | 'double-slit-interference'
-    | 'photoelectric-threshold'
-    | 'uniform-linear'
-    | 'uniform-electric-field'
-    | 'spring-oscillator'
-    | 'inclined-plane'
-    | 'uniform-circular-motion'
-    | 'collision-elastic'
-    | 'force-composition'
-    | 'em-combined-field'
-    | 'collision-inelastic'
-    | 'sliding-friction'
-    | 'resistance-law'
-    | 'single-slit'
-    | 'vertical-circle-rod'
-    | 'vertical-circle-rope';
+export type SupportedTopic = import('../../shared/contracts.ts').Topic;
+
+const releaseParams = [
+    { key: 'length', label: '杆长 l', unit: 'm', min: 0.01, max: 10, step: 0.01, sign: 'positive' },
+    { key: 'gravity', label: '重力加速度 g', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' }
+] as const;
 
 export interface ParameterSpec {
     readonly key: string;
@@ -56,6 +38,13 @@ export interface ParameterSpec {
  * 线性步长只用于微调；界面若要做大幅调节，宜配合数量级选择或直接输入数值。
  */
 export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
+    'rod-release': releaseParams,
+    'rod-release-split': [
+        ...releaseParams,
+        { key: 'mass', label: '总质量 m', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'angle', label: '分裂半角 θ', unit: 'deg', min: 0.01, max: 89.99, step: 0.01, sign: 'positive' },
+        { key: 'massRatio', label: '质量比 k', unit: '1', min: 0.001, max: 1000, step: 0.001, sign: 'positive' }
+    ],
     'horizontal-projectile': [
         { key: 'height', label: '高度', unit: 'm', min: 0.1, max: 100, step: 0.1, sign: 'positive' },
         { key: 'speed', label: '初速度', unit: 'm/s', min: 0.1, max: 50, step: 0.1, sign: 'positive' },

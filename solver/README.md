@@ -2,7 +2,7 @@
 
 物理求解适配器。入口是 `src/solve.ts` 导出的 `solveProblem(draft: ProblemDraft): SolveResult`，输入与输出遵循 [`../shared/contracts.ts`](../shared/contracts.ts)，参数键与单位见 [`../shared/README.md`](../shared/README.md)。
 
-物理计算全部由 `physics-core` 完成，本目录只负责把 `ProblemDraft` 翻译成 core 的输入，再把 core 的输出整理成答案、步骤、场景和调参控件。
+单阶段模型由 `physics-core` 求解。轻杆脱离综合题在本项目中连接解析脱杆条件、core 的抛体轨迹、反弹与二维投影，保留上游源码。参见[空间分裂推导与手算验收](design/rod-release-composite.md)。
 
 ## 运行前提：先构建 core
 
