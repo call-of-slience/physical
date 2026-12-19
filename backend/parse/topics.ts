@@ -46,7 +46,19 @@ function collisionVelocitiesInWrongOrder(text: string, params?: Record<string, {
   const v1 = /(?:物体[一1]|v₁|v1).{0,16}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/.exec(text);
   const v2 = /(?:物体[二2]|v₂|v2).{0,16}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/.exec(text);
   if (v1 && v2) return Number(v1[1]) <= Number(v2[1]);
-  return /(?:v1|v₁)\s*[<≤≤].{0,8}(?:v2|v₂)/u.test(text);
+  return /(?:v1|v₁)\s*[<≤].{0,8}(?:v2|v₂)/u.test(text);
+}
+
+function hasXIncident(text: string): boolean {
+  return /(?:沿[+＋]?x方向|沿\s*x\s*轴).{0,20}(?:射入|入射)|(?:粒子|带电粒子).{0,20}沿[+＋]?x方向/.test(text);
+}
+
+function hasYElectricField(text: string): boolean {
+  return /沿[+＋]?y方向[^，,；;。磁]{0,24}(?:的)?(?:匀强)?电场|(?:匀强)?电场[^，,；;。磁]{0,24}沿[+＋]?y方向|(?:E_y|Ey)\s*[=为是约取:：]/i.test(text);
+}
+
+function hasZMagneticField(text: string): boolean {
+  return /沿[+＋]?z方向[^，,；;。电]{0,24}(?:的)?(?:匀强)?磁场|(?:匀强)?磁场[^，,；;。电]{0,24}沿[+＋]?z方向|(?:B_z|Bz)\s*[=为是约取:：]/i.test(text);
 }
 
 export const TOPICS: TopicSpec[] = [
@@ -73,6 +85,7 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'plane-refraction',
     keywords: [[/折射/, 3], [/入射/, 2]],
+    supported: (text) => /折射|折射率|折射介质|折射角/.test(text),
     params: [
       { key: 'n1', unit: '1', label: '入射介质的折射率', names: /^n\s*[1₁]$/, unitless: true },
       { key: 'n2', unit: '1', label: '折射介质的折射率', names: /^n\s*[2₂]$/, unitless: true },
@@ -218,8 +231,7 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'collision-elastic',
     keywords: [[/完全弹性碰撞|弹性碰撞/, 3], [/一维/, 2], [/碰撞前|碰撞后|碰撞/, 1]],
-    supported: (text, params) => /完全弹性碰撞|弹性碰撞/.test(text)
-      && /完全弹性碰撞/.test(text)
+    supported: (text, params) => /完全弹性碰撞/.test(text)
       && !/(?:非弹性|非完全弹性|部分弹性|粘连|黏连|完全非弹性|恢复系数\s*[为=]?\s*(?:0|零))/u.test(text)
       && /一维|同一轴/.test(text)
       && /物体[一1].{0,12}左侧|左侧.{0,12}物体[一1]/.test(text)
@@ -251,10 +263,9 @@ export const TOPICS: TopicSpec[] = [
       && /粒子|带电/.test(text)
       && /电场|E\s*[=为是]|E_y|Ey/.test(text)
       && /磁场|B\s*[=为是]|B_z|Bz/.test(text)
-      && /(?:电场.{0,30}磁场|磁场.{0,30}电场)/.test(text)
-      && /沿\+?x方向/.test(text)
-      && /沿\+?y方向/.test(text)
-      && /沿\+?z方向/.test(text)
+      && hasXIncident(text)
+      && hasYElectricField(text)
+      && hasZMagneticField(text)
       && /忽略重力/.test(text),
     params: [
       { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },

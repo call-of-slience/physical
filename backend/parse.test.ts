@@ -543,6 +543,11 @@ test('复合场门槛：必须同时明确电场磁场且轴方向正确', async
     ['带电粒子沿+x方向射入匀强电场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，运动时间t=3 s，忽略重力，求末位置。', 'uniform-electric-field'],
     ['带电粒子沿+x方向射入匀强磁场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求轨道半径。', 'uniform-magnetic-field'],
     ['带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+x方向且Ex=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末位置。', 'unknown'],
+    ['粒子沿+x方向入射，沿+y方向的匀强电场Ey=-2 N/C，沿+z方向的匀强磁场Bz=1 T，忽略重力。', 'em-combined-field'],
+    ['粒子沿+x方向入射，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，忽略重力。', 'em-combined-field'],
+    ['粒子沿+x方向入射，电场沿+z方向且Ez=-2 N/C，磁场沿+y方向且By=1 T，忽略重力。', 'unknown'],
+    ['粒子沿+y方向入射，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，忽略重力。', 'unknown'],
+    ['粒子沿+x方向入射，电场沿+z方向且Ez=-2 N/C，磁场沿+z方向且Bz=1 T，忽略重力。', 'unknown'],
   ] as const;
   for (const [text, topic] of cases) {
     const result = await json(await postJson({ text }));
