@@ -9,6 +9,10 @@ import { solveCircuit } from './topics/circuit.ts';
 import { solveGasLaw } from './topics/gas-law.ts';
 import { solveInterference } from './topics/interference.ts';
 import { solvePhotoelectric } from './topics/photoelectric.ts';
+import { solveUniformLinear } from './topics/uniform-linear.ts';
+import { solveUniformElectricField } from './topics/uniform-electric-field.ts';
+import { solveSpringOscillator } from './topics/spring-oscillator.ts';
+import { solveInclinedPlane } from './topics/inclined-plane.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -45,6 +49,14 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
             return solveInterference(draft);
         case 'photoelectric-threshold':
             return solvePhotoelectric(draft);
+        case 'uniform-linear':
+            return solveUniformLinear(draft);
+        case 'uniform-electric-field':
+            return solveUniformElectricField(draft);
+        case 'spring-oscillator':
+            return solveSpringOscillator(draft);
+        case 'inclined-plane':
+            return solveInclinedPlane(draft);
         case 'unknown':
             return fail('UNKNOWN_TOPIC', '未能识别题型，无法求解');
         default:

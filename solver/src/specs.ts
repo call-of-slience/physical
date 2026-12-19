@@ -11,7 +11,11 @@ export type SupportedTopic =
     | 'circuit'
     | 'gas-law-isothermal'
     | 'double-slit-interference'
-    | 'photoelectric-threshold';
+    | 'photoelectric-threshold'
+    | 'uniform-linear'
+    | 'uniform-electric-field'
+    | 'spring-oscillator'
+    | 'inclined-plane';
 
 export interface ParameterSpec {
     readonly key: string;
@@ -86,6 +90,34 @@ export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
     ],
     'photoelectric-threshold': [
         { key: 'workFunction', label: '逸出功', unit: 'eV', min: 1, max: 7, step: 0.01, sign: 'positive' }
+    ],
+    'uniform-linear': [
+        { key: 'initialVelocity', label: '速度', unit: 'm/s', min: -50, max: 50, step: 0.1, sign: 'signed' },
+        { key: 'duration', label: '运动时长', unit: 's', min: 0.1, max: 100, step: 0.1, sign: 'positive' }
+    ],
+    // 电荷量与电场强度都可以取负（符号表示方向），但不能为 0：任一为 0 时电场力为零，
+    // 粒子不发生偏转，题目所求的偏转没有意义。
+    // 电荷量、质量、电场强度与速度跨越很多个数量级（电子约 9.11×10⁻³¹ kg），控件步长只适合微调，同磁场题。
+    'uniform-electric-field': [
+        { key: 'charge', label: '电荷量', unit: 'C', min: -1, max: 1, step: 1e-19, sign: 'nonzero' },
+        { key: 'mass', label: '质量', unit: 'kg', min: 1e-31, max: 100, step: 1e-31, sign: 'positive' },
+        { key: 'electricFieldY', label: '电场强度', unit: 'N/C', min: -1e6, max: 1e6, step: 1, sign: 'nonzero' },
+        { key: 'speed', label: '初速度', unit: 'm/s', min: 1e-3, max: 3e7, step: 1e-3, sign: 'positive' },
+        // 下限 1 μs：带电粒子的偏转发生在微秒量级，再短的时长使偏移小到无法在图上分辨
+        { key: 'duration', label: '运动时长', unit: 's', min: 1e-6, max: 100, step: 1e-6, sign: 'positive' }
+    ],
+    // 劲度系数不能为 0：core 对 k = 0 不报错，但会返回 NaN 的位置。
+    // 振幅不参与周期计算（T = 2π√(m/k) 与振幅无关），只决定图线的起伏大小。
+    'spring-oscillator': [
+        { key: 'springConstant', label: '劲度系数', unit: 'N/m', min: 0.1, max: 1000, step: 0.1, sign: 'positive' },
+        { key: 'mass', label: '质量', unit: 'kg', min: 0.01, max: 100, step: 0.01, sign: 'positive' },
+        { key: 'amplitude', label: '振幅', unit: 'm', min: 0.01, max: 1, step: 0.01, sign: 'positive' }
+    ],
+    // 倾角上限 90° 与 core 一致；0° 时物体不下滑，因此下限取 0.1°
+    'inclined-plane': [
+        { key: 'angle', label: '斜面倾角', unit: '°', min: 0.1, max: 90, step: 0.1, sign: 'positive' },
+        { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' },
+        { key: 'duration', label: '运动时长', unit: 's', min: 0.1, max: 100, step: 0.1, sign: 'positive' }
     ]
 };
 

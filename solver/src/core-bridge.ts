@@ -11,7 +11,11 @@ export type Topic =
     | 'circuit'
     | 'gas-law-isothermal'
     | 'double-slit-interference'
-    | 'photoelectric-threshold';
+    | 'photoelectric-threshold'
+    | 'uniform-linear'
+    | 'uniform-electric-field'
+    | 'spring-oscillator'
+    | 'inclined-plane';
 
 /**
  * 调用 physics-core 的求解入口。

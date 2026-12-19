@@ -14,7 +14,18 @@ import { makeDraft, q } from './helpers.ts';
 const BASE: Record<string, Record<string, Quantity>> = {
     'horizontal-projectile': { height: q(20, 'm'), speed: q(10, 'm/s'), gravity: q(10, 'm/s²') },
     'uniform-magnetic-field': { mass: q(2, 'kg'), charge: q(1, 'C'), speed: q(3, 'm/s'), field: q(4, 'T') },
-    'plane-refraction': { n1: q(1.5, ''), n2: q(1, ''), angle: q(30, '°') }
+    'plane-refraction': { n1: q(1.5, ''), n2: q(1, ''), angle: q(30, '°') },
+    'uniform-linear': { initialVelocity: q(5, 'm/s'), duration: q(4, 's') },
+    // 电子在匀强电场中的偏转，作为电场题基准
+    'uniform-electric-field': {
+        charge: q(1e-19, 'C'),
+        mass: q(9.11e-31, 'kg'),
+        electricFieldY: q(1e3, 'N/C'),
+        speed: q(1e6, 'm/s'),
+        duration: q(1e-6, 's')
+    },
+    'spring-oscillator': { springConstant: q(50, 'N/m'), mass: q(0.5, 'kg'), amplitude: q(0.1, 'm') },
+    'inclined-plane': { angle: q(30, '°'), gravity: q(10, 'm/s²'), duration: q(2, 's') }
 };
 
 function draft(topic: Topic, patch: Record<string, Quantity>): ProblemDraft {
@@ -44,6 +55,13 @@ describe('取值范围', () => {
                 it(`${topic} ${spec.key} 略大于最大值`, () => {
                     const beyond = spec.max + Math.max(Math.abs(spec.max), 1) * 1e-6;
                     expect(solveProblem(draft(topic, { [spec.key]: q(beyond, spec.unit) }))).toMatchObject({
+                        ok: false,
+                        error: { code: 'INVALID_PARAMETER' }
+                    });
+                });
+                it(`${topic} ${spec.key} 略小于最小值`, () => {
+                    const below = spec.min - Math.max(Math.abs(spec.min), 1) * 1e-6;
+                    expect(solveProblem(draft(topic, { [spec.key]: q(below, spec.unit) }))).toMatchObject({
                         ok: false,
                         error: { code: 'INVALID_PARAMETER' }
                     });
