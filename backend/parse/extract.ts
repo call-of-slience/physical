@@ -75,6 +75,7 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   nm: ['nm', '纳米'],
   mm: ['mm', '毫米'],
   eV: ['eV', '电子伏', '电子伏特'],
+  '1': [''],
   // OCR 常把“°”认成引号或字母 o。
   deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
 };

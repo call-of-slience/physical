@@ -340,6 +340,18 @@ test('照片识别：真实匀强电场题经 OCR 保留正负参数', async () 
   });
 });
 
+test('照片识别：真实第四批题型经 OCR 成稿', async () => {
+  const response = await postPhoto('fourth-batch.png');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), [
+    'resistance-law',
+    'sliding-friction',
+  ]);
+  assert.equal(result.drafts.every((draft) => draft.source === 'photo'), true);
+});
+
 test('照片失败：空白照片返回结构化错误', async () => {
   const response = await postPhoto('photo-blank.jpg');
   assert.equal(response.status, 422);
@@ -507,16 +519,16 @@ test('第三批题型：范围之外和相近题型不误判', async () => {
   }
 });
 
-test('弹性碰撞门槛：非弹性、粘连和非完全弹性碰撞明确拒绝', async () => {
+test('碰撞门槛：非弹性与粘连可识别，部分弹性拒绝', async () => {
   const cases = [
-    '物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
-    '物体1和物体2在一维轨道上发生完全非弹性碰撞并粘连，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
-    '物体1和物体2在一维轨道上发生部分弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+    ['物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'collision-inelastic'],
+    ['物体1和物体2在一维轨道上发生完全非弹性碰撞并粘连，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'collision-inelastic'],
+    ['物体1和物体2在一维轨道上发生部分弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'unknown'],
   ];
-  for (const text of cases) {
+  for (const [text, topic] of cases) {
     const result = await json(await postJson({ text }));
     assert.ok(result.ok);
-    assert.equal(result.drafts[0].topic, 'unknown');
+    assert.equal(result.drafts[0].topic, topic);
   }
 });
 
@@ -536,6 +548,123 @@ test('碰撞速度关系使用已提取数值，支持负号和科学计数法',
   const invalidResult = await json(invalid);
   assert.ok(invalidResult.ok);
   assert.equal(invalidResult.drafts[0].topic, 'unknown');
+});
+
+test('第四批题型：非弹性碰撞提取负速度和恢复系数', async () => {
+  const response = await postJson({
+    text: '物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=-3 m/s，物体2质量m2=1 kg，碰前速度v2=-5 m/s，恢复系数e=0.4，求碰后速度。',
+  });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'collision-inelastic');
+  assert.deepEqual(result.drafts[0].parameters, {
+    m1: { value: 2, unit: 'kg' },
+    m2: { value: 1, unit: 'kg' },
+    v1: { value: -3, unit: 'm/s' },
+    v2: { value: -5, unit: 'm/s' },
+    restitution: { value: 0.4, unit: '1' },
+  });
+  assert.deepEqual(result.drafts[0].warnings, []);
+});
+
+test('第四批题型：缺项保留为空、恢复系数0保留且警告逐项给出', async () => {
+  const collision = await postJson({
+    text: '物体1和物体2在一维轨道上发生完全非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，恢复系数e=0，求碰后速度。',
+  });
+  const collisionResult = await json(collision);
+  assert.ok(collisionResult.ok);
+  assert.equal(collisionResult.drafts[0].topic, 'collision-inelastic');
+  assert.deepEqual(collisionResult.drafts[0].parameters.restitution, { value: 0, unit: '1' });
+
+  const missing = await postJson({
+    text: '物体沿水平面在水平拉力作用下匀速滑动，已知质量m=2 kg，求滑动摩擦力。',
+  });
+  const missingResult = await json(missing);
+  assert.ok(missingResult.ok);
+  assert.equal(missingResult.drafts[0].topic, 'sliding-friction');
+  assert.equal('frictionCoefficient' in missingResult.drafts[0].parameters, false);
+  assert.ok(missingResult.drafts[0].warnings.includes('未识别到动摩擦因数，请补充。'));
+});
+
+test('第四批题型：水平滑动摩擦提取参数并拒绝静摩擦或斜面', async () => {
+  const response = await postJson({
+    text: '物体质量m=5 kg，在水平面上沿+x方向受水平拉力匀速滑动，动摩擦因数μ=0.2，取重力加速度g=10 m/s²，求滑动摩擦力和拉力大小。',
+  });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'sliding-friction');
+  assert.deepEqual(result.drafts[0].parameters, {
+    frictionCoefficient: { value: 0.2, unit: '1' },
+    mass: { value: 5, unit: 'kg' },
+    gravity: { value: 10, unit: 'm/s²' },
+  });
+
+  for (const text of [
+    '物体质量m=5 kg，在斜面上匀速下滑，动摩擦因数μ=0.2，取g=10 m/s²，求摩擦力。',
+    '物体质量m=5 kg，在水平面上静止不动，动摩擦因数μ=0.2，求摩擦力。',
+  ]) {
+    const rejected = await json(await postJson({ text }));
+    assert.ok(rejected.ok);
+    assert.equal(rejected.drafts[0].topic, 'unknown');
+  }
+});
+
+test('第四批题型：铜导线电阻和单缝衍射提取参数', async () => {
+  const resistance = await postJson({
+    text: '室温下粗细均匀、圆截面的铜导线，长度l=2 m，直径d=1 mm，求电阻。',
+  });
+  const resistanceResult = await json(resistance);
+  assert.ok(resistanceResult.ok);
+  assert.equal(resistanceResult.drafts[0].topic, 'resistance-law');
+  assert.deepEqual(resistanceResult.drafts[0].parameters, {
+    length: { value: 2, unit: 'm' },
+    diameter: { value: 1, unit: 'mm' },
+  });
+
+  const slit = await postJson({
+    text: '单色可见光发生远场夫琅禾费单缝衍射，缝宽a=0.5 mm，波长λ=500 nm，屏距L=2 m，求距中央亮纹中心最近的暗纹距离。',
+  });
+  const slitResult = await json(slit);
+  assert.ok(slitResult.ok);
+  assert.equal(slitResult.drafts[0].topic, 'single-slit');
+  assert.deepEqual(slitResult.drafts[0].parameters, {
+    slitWidth: { value: 0.5, unit: 'mm' },
+    wavelength: { value: 500, unit: 'nm' },
+    screenDist: { value: 2, unit: 'm' },
+  });
+});
+
+test('第四批题型：范围之外和既有题型相近的题目拒识别', async () => {
+  const cases = [
+    ['物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'collision-elastic'],
+    ['物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=-1 m/s，物体2质量m2=1 kg，碰前速度v2=4 m/s，恢复系数e=0.4，求碰后速度。', 'unknown'],
+    ['物体1和物体2在一维轨道上发生非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，恢复系数e=1，求碰后速度。', 'unknown'],
+    ['闭合电路电动势E=6 V，内阻r=1 Ω，外电阻R=5 Ω，求电流和路端电压。', 'circuit'],
+    ['光的波长λ=500 nm，双缝间距d=1 mm，屏距L=2 m，求相邻亮纹间距。', 'double-slit-interference'],
+    ['室温下粗细均匀、圆截面的铝导线，长度l=2 m，直径d=1 mm，求电阻。', 'unknown'],
+    ['单色光发生近场单缝衍射，缝宽a=0.5 mm，波长λ=500 nm，屏距L=2 m，求暗纹距离。', 'unknown'],
+  ] as const;
+  for (const [text, topic] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+  }
+});
+
+test('第四批题型：多题拆分和缺失参数警告', async () => {
+  const text = [
+    '1. 在水平面上沿+x方向受水平拉力匀速滑动的物体，质量m=5 kg，动摩擦因数μ=0.2，取g=10 m/s²，求摩擦力。',
+    '2. 室温下粗细均匀、圆截面的铜导线，长度l=2 m，直径d=1 mm，求电阻。',
+    '3. 远场单缝衍射，缝宽a=0.5 mm，波长λ=500 nm，屏距L=2 m，求暗纹距离。',
+  ].join('\n');
+  const result = await json(await postJson({ text }));
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), [
+    'sliding-friction',
+    'resistance-law',
+    'single-slit',
+  ]);
+  assert.equal(result.drafts[0].parameters.gravity.value, 10);
 });
 
 test('复合场门槛：必须同时明确电场磁场且轴方向正确', async () => {

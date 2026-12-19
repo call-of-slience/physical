@@ -61,6 +61,19 @@ function hasZMagneticField(text: string): boolean {
   return /沿[+＋]?z方向[^，,；;。电]{0,24}(?:的)?(?:匀强)?磁场|(?:匀强)?磁场[^，,；;。电]{0,24}沿[+＋]?z方向|(?:B_z|Bz)\s*[=为是约取:：]/i.test(text);
 }
 
+function inelasticRestitutionOutsideRange(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
+  if (params?.restitution) {
+    const e = params.restitution.value;
+    return !Number.isFinite(e) || e < 0 || e >= 1;
+  }
+  const explicit = /(?:恢复系数|碰撞恢复系数|e)\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/i.exec(text);
+  if (explicit) {
+    const e = Number(explicit[1]);
+    return !Number.isFinite(e) || e < 0 || e >= 1;
+  }
+  return false;
+}
+
 export const TOPICS: TopicSpec[] = [
   {
     topic: 'horizontal-projectile',
@@ -274,6 +287,70 @@ export const TOPICS: TopicSpec[] = [
       { key: 'magneticFieldZ', unit: 'T', label: '沿z轴的磁感应强度', names: /^(?:沿z轴磁感应强度|z方向磁感应强度|磁感应强度|B_z|Bz|B)$/i },
       { key: 'speed', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|速率|速度|v₀|v0|v)$/ },
       { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'collision-inelastic',
+    keywords: [[/非弹性碰撞|恢复系数|一维碰撞/, 3], [/碰撞前|碰撞后|碰撞/, 1], [/物体1|物体2/, 1]],
+    supported: (text, params) => /(?:一维|同一轴)/.test(text)
+      && /碰撞/.test(text)
+      && !/完全弹性碰撞/.test(text)
+      && /(?:非弹性碰撞|恢复系数|完全非弹性|部分弹性)/.test(text)
+      && !/部分弹性/.test(text)
+      && /物体[一1].{0,12}左侧|左侧.{0,12}物体[一1]/.test(text)
+      && !inelasticRestitutionOutsideRange(text, params)
+      && !collisionVelocitiesInWrongOrder(text, params),
+    params: [
+      { key: 'm1', unit: 'kg', label: '物体1质量', names: /^(?:物体1质量|物体一质量|m₁|m1)$/ },
+      { key: 'm2', unit: 'kg', label: '物体2质量', names: /^(?:物体2质量|物体二质量|m₂|m2)$/ },
+      { key: 'v1', unit: 'm/s', label: '物体1碰前速度', names: /^(?:物体1碰前速度|物体一碰前速度|碰前速度v1|v₁|v1)$/ },
+      { key: 'v2', unit: 'm/s', label: '物体2碰前速度', names: /^(?:物体2碰前速度|物体二碰前速度|碰前速度v2|v₂|v2)$/ },
+      { key: 'restitution', unit: '1', label: '恢复系数', names: /^(?:恢复系数e|恢复系数|碰撞恢复系数|e)$/ , unitless: true },
+    ],
+  },
+  {
+    topic: 'sliding-friction',
+    keywords: [[/水平匀速|匀速滑动|滑动摩擦力|动摩擦/, 3], [/水平拉力|水平面|拉力/, 2], [/动摩擦因数|摩擦因数/, 1]],
+    supported: (text) => /水平面|水平/.test(text)
+      && /沿[+＋]?x方向|水平/.test(text)
+      && /匀速/.test(text)
+      && /滑动|拉力/.test(text)
+      && !/斜面|静摩擦|静止不动|匀加速|加速运动/.test(text),
+    params: [
+      { key: 'frictionCoefficient', unit: '1', label: '动摩擦因数', names: /^(?:动摩擦因数|动摩擦系数|摩擦因数|摩擦系数|μ|mu)$/i, unitless: true },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
+    ],
+  },
+  {
+    topic: 'resistance-law',
+    keywords: [[/电阻定律|铜导线|铜线|粗细均匀|圆截面/, 3], [/电阻/, 2], [/长度|直径/, 1]],
+    supported: (text) => /铜/.test(text)
+      && /(?:导线|线材|金属丝)/.test(text)
+      && /(?:粗细均匀|圆截面|长度|直径)/.test(text)
+      && /长度/.test(text)
+      && /直径/.test(text)
+      && /电阻/.test(text)
+      && !/闭合电路|内阻|外电阻|电动势|路端电压/.test(text),
+    params: [
+      { key: 'length', unit: 'm', label: '长度', names: /^(?:导线长度|线长|长度|l|L)$/ },
+      { key: 'diameter', unit: 'mm', label: '直径', names: /^(?:导线直径|直径|d|D)$/ },
+    ],
+  },
+  {
+    topic: 'single-slit',
+    keywords: [[/单缝衍射|单缝/, 3], [/暗纹|衍射/, 2], [/缝宽|波长|屏距/, 1]],
+    supported: (text, params) => /单缝衍射|单缝/.test(text)
+      && /远场|夫琅禾费/.test(text)
+      && /暗纹|暗条纹/.test(text)
+      && /缝宽|a\s*[=为是]/.test(text)
+      && /波长|λ/.test(text)
+      && /屏距|屏距离|L\s*[=为是]/.test(text)
+      && (!params?.wavelength || (params.wavelength.value >= 380 && params.wavelength.value <= 780)),
+    params: [
+      { key: 'slitWidth', unit: 'mm', label: '缝宽', names: /^(?:单缝宽度|缝宽|狭缝宽度|狭缝宽|a)$/ },
+      { key: 'wavelength', unit: 'nm', label: '波长', names: /^(?:波长|λ)$/ },
+      { key: 'screenDist', unit: 'm', label: '屏距', names: /^(?:屏幕距离|屏距|屏距离|l|L)$/ },
     ],
   },
 ];
