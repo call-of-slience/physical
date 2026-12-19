@@ -39,7 +39,11 @@ const BASE: Record<string, Record<string, Quantity>> = {
         magneticFieldZ: q(1, 'T'),
         speed: q(4, 'm/s'),
         duration: q(3, 's')
-    }
+    },
+    'collision-inelastic': { m1: q(2, 'kg'), m2: q(1, 'kg'), v1: q(3, 'm/s'), v2: q(0, 'm/s'), restitution: q(0.5, '') },
+    'sliding-friction': { frictionCoefficient: q(0.3, ''), mass: q(2, 'kg'), gravity: q(10, 'm/s²') },
+    'resistance-law': { length: q(1, 'm'), diameter: q(1, 'mm') },
+    'single-slit': { slitWidth: q(0.1, 'mm'), wavelength: q(500, 'nm'), screenDist: q(1, 'm') }
 };
 
 function draft(topic: Topic, patch: Record<string, Quantity>): ProblemDraft {
@@ -62,7 +66,13 @@ const COMPANIONS: Record<string, Quantity> = {
 };
 
 /** 取端点时无法满足联合约束、需要单独验收的 (题型, 参数, 端点) */
-const JOINT_ONLY: string[] = ['collision-elastic:v1:min', 'collision-elastic:v2:max', 'em-combined-field:mass:min'];
+const JOINT_ONLY: string[] = [
+    'collision-elastic:v1:min',
+    'collision-elastic:v2:max',
+    'collision-inelastic:v1:min',
+    'collision-inelastic:v2:max',
+    'em-combined-field:mass:min'
+];
 
 describe('取值范围', () => {
     describe('范围的两个端点都可以求解', () => {
@@ -73,7 +83,8 @@ describe('取值范围', () => {
                     // 碰撞题的 charge 与 field 不能为 0，而 0 不在它们的范围端点上
                     if (JOINT_ONLY.includes(`${topic}:${spec.key}:${end}`)) continue;
                     it(`${topic} ${spec.key} 取${end === 'min' ? '最小' : '最大'}值 ${value}`, () => {
-                        const companion = topic === 'collision-elastic' && spec.key !== 'm1' && spec.key !== 'm2'
+                        const companion = (topic === 'collision-elastic' || topic === 'collision-inelastic')
+                            && (spec.key === 'v1' || spec.key === 'v2')
                             ? { [spec.key === 'v1' ? 'v2' : 'v1']: COMPANIONS[spec.key]! }
                             : {};
                         expect(solveProblem(draft(topic, { ...companion, [spec.key]: q(value, spec.unit) })).ok).toBe(true);
