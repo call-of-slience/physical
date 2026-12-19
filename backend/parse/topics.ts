@@ -74,6 +74,20 @@ function inelasticRestitutionOutsideRange(text: string, params?: Record<string, 
   return false;
 }
 
+function inelasticRestitutionContradictsText(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
+  const sticking = /(?:完全非弹性|完全非弹性碰撞|粘连|黏连)/.test(text);
+  if (sticking && params?.restitution && params.restitution.value !== 0) return true;
+  if (sticking) {
+    const explicit = /(?:恢复系数|碰撞恢复系数|e)\s*[=为是约取:：]\s*(-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/i.exec(text);
+    if (explicit && Number(explicit[1]) !== 0) return true;
+  }
+  if (/部分弹性/.test(text) && params?.restitution) {
+    const e = params.restitution.value;
+    if (e <= 0 || e >= 1) return true;
+  }
+  return false;
+}
+
 export const TOPICS: TopicSpec[] = [
   {
     topic: 'horizontal-projectile',
@@ -296,9 +310,9 @@ export const TOPICS: TopicSpec[] = [
       && /碰撞/.test(text)
       && !/完全弹性碰撞/.test(text)
       && /(?:非弹性碰撞|恢复系数|完全非弹性|部分弹性)/.test(text)
-      && !/部分弹性/.test(text)
       && /物体[一1].{0,12}左侧|左侧.{0,12}物体[一1]/.test(text)
       && !inelasticRestitutionOutsideRange(text, params)
+      && !inelasticRestitutionContradictsText(text, params)
       && !collisionVelocitiesInWrongOrder(text, params),
     params: [
       { key: 'm1', unit: 'kg', label: '物体1质量', names: /^(?:物体1质量|物体一质量|m₁|m1)$/ },
@@ -311,11 +325,11 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'sliding-friction',
     keywords: [[/水平匀速|匀速滑动|滑动摩擦力|动摩擦/, 3], [/水平拉力|水平面|拉力/, 2], [/动摩擦因数|摩擦因数/, 1]],
-    supported: (text) => /水平面|水平/.test(text)
-      && /沿[+＋]?x方向|水平/.test(text)
+    supported: (text) => /(?:水平面|水平桌面)/.test(text)
+      && /(?:水平拉力|水平方向拉力|沿[+＋]?x方向.{0,12}(?:拉力|拉))/u.test(text)
       && /匀速/.test(text)
       && /滑动|拉力/.test(text)
-      && !/斜面|静摩擦|静止不动|匀加速|加速运动/.test(text),
+      && !/斜面|斜拉|斜向|与水平面夹角|静摩擦|静止不动|匀加速|加速运动/.test(text),
     params: [
       { key: 'frictionCoefficient', unit: '1', label: '动摩擦因数', names: /^(?:动摩擦因数|动摩擦系数|摩擦因数|摩擦系数|μ|mu)$/i, unitless: true },
       { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
@@ -343,6 +357,8 @@ export const TOPICS: TopicSpec[] = [
     supported: (text, params) => /单缝衍射|单缝/.test(text)
       && /远场|夫琅禾费/.test(text)
       && /暗纹|暗条纹/.test(text)
+      && /(?:最近|第一条|一级|第1条|第1级|第[一]条|第[一]级)/.test(text)
+      && !/(?:第二|第2|二级|第2级|第三|第3|三级|第3级|第[二三]条|第[二三]级)/.test(text)
       && /缝宽|a\s*[=为是]/.test(text)
       && /波长|λ/.test(text)
       && /屏距|屏距离|L\s*[=为是]/.test(text)
