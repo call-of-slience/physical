@@ -118,6 +118,19 @@ test('扩展题型：匀变速运动提取参数并保留缺失量', async () =>
   assert.deepEqual(missingResult.drafts[0].warnings, ['未识别到初速度，请补充。']);
 });
 
+test('显式负号：负初速度、负加速度和负合力保留符号', async () => {
+  const accelerated = await postJson({ text: '物体初速度v0=-5 m/s，以加速度a=-2 m/s²匀变速运动t=3 s，求末速度和位移。' });
+  const acceleratedResult = await json(accelerated);
+  assert.ok(acceleratedResult.ok);
+  assert.deepEqual(acceleratedResult.drafts[0].parameters.initialVelocity, { value: -5, unit: 'm/s' });
+  assert.deepEqual(acceleratedResult.drafts[0].parameters.acceleration, { value: -2, unit: 'm/s²' });
+
+  const newton = await postJson({ text: '物体由静止出发，受恒定合力F=-10 N，质量m=2 kg，运动时间t=4 s，求加速度和末速度。' });
+  const newtonResult = await json(newton);
+  assert.ok(newtonResult.ok);
+  assert.deepEqual(newtonResult.drafts[0].parameters.force, { value: -10, unit: 'N' });
+});
+
 test('扩展题型：牛顿定律、电路、气体、双缝和光电效应', async () => {
   const cases = [
     ['物体由静止出发，受恒定合力F=10 N，质量m=2 kg，运动时间t=4 s，求加速度和末速度。', 'newton-second-law', {
@@ -148,6 +161,21 @@ test('首批范围之外不误识别为支持题型', async () => {
   for (const text of [
     '一定量理想气体n=2 mol，初始压强p0=100 Pa，初始体积V0=0.5 m³，等温压缩至初始体积的三分之一，求末压强。',
     '一定量理想气体等温膨胀至初始体积的两倍，初始压强p0=100 Pa，求末压强。',
+    '一定量理想气体n=2 mol，初始压强p0=100 Pa，初始体积V0=0.5 m³，等温压缩至初始体积的四分之一，求末压强。',
+  ]) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, 'unknown');
+  }
+});
+
+test('弱关键词与错误约束不能归入新增章节', async () => {
+  for (const text of [
+    '物体初速度为5 m/s，运动后求末速度。',
+    '一个回路中电流为2 A，求通过导线的电流。',
+    '光的波长λ=500 nm，求相邻亮纹间距。',
+    '光子的频率为5×10^14 Hz，求光电子的动能。',
+    '物体初速度为5 m/s，受恒定合力F=10 N，质量m=2 kg，运动时间t=4 s，由静止出发求末速度。',
   ]) {
     const result = await json(await postJson({ text }));
     assert.ok(result.ok);

@@ -23,6 +23,17 @@ export interface TopicSpec {
   supported?: (text: string) => boolean;
 }
 
+/** 静止出发的牛顿定律题不得再给出非零初速度。 */
+function hasNonzeroInitialVelocity(text: string): boolean {
+  const nameAndValue = /(?:初速度|初速|v₀|v0).{0,16}/g;
+  for (const match of text.matchAll(nameAndValue)) {
+    const fragment = match[0];
+    if (/[-−－—–~～]\s*(?:[1-9]|[一二三四五六七八九])/.test(fragment)) return true;
+    if (/[=为是约取:：]\s*(?:[1-9]\d*(?:\.\d+)?|[一二三四五六七八九十百]+)/.test(fragment)) return true;
+  }
+  return /(?:初速度|初速)\s*(?:不为零|不等于零|非零)/.test(text);
+}
+
 export const TOPICS: TopicSpec[] = [
   {
     topic: 'horizontal-projectile',
@@ -55,6 +66,8 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'uniform-accelerated',
     keywords: [[/匀变速/, 3], [/初速度/, 2], [/加速度/, 2], [/末速度|位移/, 1]],
+    supported: (text) => /匀变速/.test(text)
+      || (/初速度|初速|v₀|v0/.test(text) && /加速度|a\s*[=为]/.test(text) && /时长|时间|运动/.test(text)),
     params: [
       { key: 'initialVelocity', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|v₀|v0)$/ },
       { key: 'acceleration', unit: 'm/s²', label: '加速度', names: /^(?:加速度|a)$/ },
@@ -64,7 +77,9 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'newton-second-law',
     keywords: [[/牛顿第二定律|恒定合力|合力/, 3], [/由静止|静止出发/, 3], [/加速度|末速度/, 1]],
-    supported: (text) => /由静止|静止出发|从静止/.test(text) && !/初速度.{0,8}[1-9一二三四五六七八九]/.test(text),
+    supported: (text) => /牛顿第二定律|恒定合力|合力/.test(text)
+      && /由静止|静止出发|从静止/.test(text)
+      && !hasNonzeroInitialVelocity(text),
     params: [
       { key: 'force', unit: 'N', label: '合力', names: /^(?:恒定合力|合力|力|F)$/ },
       { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
@@ -74,6 +89,10 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'circuit',
     keywords: [[/闭合电路|路端电压|内阻|外电阻/, 3], [/电动势/, 2], [/电流/, 1]],
+    supported: (text) => /闭合电路|路端电压/.test(text)
+      && /电动势|E\s*[=为是]/.test(text)
+      && /内阻|r\s*[=为是]/.test(text)
+      && /外电阻|负载电阻|R\s*[=为是]|电阻/.test(text),
     params: [
       { key: 'emf', unit: 'V', label: '电动势', names: /^(?:电动势|电势差|E)$/ },
       { key: 'internalResistance', unit: 'Ω', label: '内阻', names: /^(?:内阻|r)$/ },
@@ -85,8 +104,8 @@ export const TOPICS: TopicSpec[] = [
     keywords: [[/等温/, 3], [/压缩/, 2], [/物质的量|摩尔数|初始压强|初始体积/, 2]],
     supported: (text) => /等温/.test(text)
       && /压缩/.test(text)
-      && !/(?:膨胀|两倍|三倍|三分之一|三分之一|四分之一|四分之一|1\s*\/\s*[34]|0\.25|0\.75)/.test(text)
-      && /(?:体积.{0,12}一半|体积.{0,12}(?:二分之一|1\s*\/\s*2|1\s*÷\s*2|0\.5)|压缩至.{0,12}一半)/.test(text),
+      && !/(?:膨胀|压缩至.{0,8}(?:三分之一|四分之一|0\.25|1\s*\/\s*[34])|体积.{0,12}(?:两倍|三倍)|压缩至.{0,12}(?:三分之二|2\s*\/\s*3))/u.test(text)
+      && /压缩至.{0,16}(?:初始体积)?.{0,4}(?:一半|二分之一|1\s*\/\s*2|0\.5)/.test(text),
     params: [
       { key: 'moles', unit: 'mol', label: '物质的量', names: /^(?:物质的量|摩尔数|n)$/ },
       { key: 'initialPressure', unit: 'Pa', label: '初始压强', names: /^(?:初始压强|压强|p₀|p0|P0)$/ },
@@ -96,6 +115,11 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'double-slit-interference',
     keywords: [[/双缝|双缝干涉|相邻亮纹|明纹间距/, 3], [/波长/, 2], [/缝距/, 2], [/屏距/, 2]],
+    supported: (text) => /双缝|双缝干涉/.test(text)
+      && /相邻亮纹|明纹间距|亮纹间距/.test(text)
+      && /波长|λ/.test(text)
+      && /缝距|缝间距|d\s*[=为是]/.test(text)
+      && /屏距|屏幕距离|L\s*[=为是]/.test(text),
     params: [
       { key: 'wavelengthNm', unit: 'nm', label: '波长', names: /^(?:波长|λ)$/ },
       { key: 'slitSeparationMm', unit: 'mm', label: '缝距', names: /^(?:双缝间距|缝间距|缝距|d)$/ },
@@ -105,6 +129,9 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'photoelectric-threshold',
     keywords: [[/光电效应|光电效应极限|极限频率|截止频率|逸出功/, 3], [/频率/, 1]],
+    supported: (text) => /光电效应|光电效应极限/.test(text)
+      && /极限频率|截止频率/.test(text)
+      && /逸出功|脱出功|功函数|W\s*[=为是]/.test(text),
     params: [
       { key: 'workFunction', unit: 'eV', label: '逸出功', names: /^(?:逸出功|脱出功|功函数|W)$/ },
     ],

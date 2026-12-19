@@ -41,7 +41,7 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
     // 这样“m”不会误配“m/s”的前缀，而“20 m处”“20 m/s的”都能正确结束。
     const unit = matchUnit(after, spec.unit);
     if (!unit) continue;
-    return { value: negative && SIGNED.has(unit) ? -value : value, unit };
+    return { value: negative ? -value : value, unit };
   }
   return null;
 }
@@ -70,9 +70,6 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   // OCR 常把“°”认成引号或字母 o。
   deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
 };
-
-/** 契约中带符号的参数：磁场题的电荷量和磁感应强度。 */
-const SIGNED = new Set(['C', 'T']);
 
 /** 负号可能被 OCR 识别成减号、全角减号、破折号或波浪线。 */
 const NEGATIVE = /[-−－—–~～]$/;
