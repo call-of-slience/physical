@@ -69,6 +69,7 @@ textarea { resize: vertical; }
 .answers p { margin: 0 0 4px; color: #4c5e7b; }
 .answers strong { font-size: clamp(23px, 5vw, 39px); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .answers small { font-size: .875rem; white-space: nowrap; }
+.constraint-answer strong { color: #245b3a; font-variant-numeric: tabular-nums; }
 .result-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); gap: 16px; }
 .scene { align-self: start; position: sticky; top: 84px; }
 #plot { width: 100%; border: 1px solid #dbe5f6; border-radius: 8px; background: #f7f9fe; }

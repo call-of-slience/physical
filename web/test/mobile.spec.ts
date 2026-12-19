@@ -29,6 +29,118 @@ test('只有主动选择 AI 识题才使用 AI 上传入口', async ({ page }) =
   await expect(page.locator('#review-statement')).toHaveValue(draft.statement);
 });
 
+test('轻杆与轻绳竖直圆周题保留临界值、符号约束力、曲线和恢复', async ({ page }) => {
+  const rod = {
+    id: 'vertical-rod',
+    source: 'text',
+    statement: '轻杆长 1 m，球质量 1 kg，最低点初速度 8 m/s，取 g=10 m/s²。',
+    topic: 'vertical-circle-rod',
+    parameters: {
+      length: { value: 1, unit: 'm' },
+      mass: { value: 1, unit: 'kg' },
+      initialSpeed: { value: 8, unit: 'm/s' },
+      gravity: { value: 10, unit: 'm/s²' },
+    },
+    questions: ['最低点临界初速度', '杆力符号'],
+    warnings: [],
+  };
+  const rope = {
+    id: 'vertical-rope',
+    source: 'text',
+    statement: '轻绳长 1 m，球质量 1 kg，最低点初速度 8 m/s，取 g=10 m/s²。',
+    topic: 'vertical-circle-rope',
+    parameters: {
+      length: { value: 1, unit: 'm' },
+      mass: { value: 1, unit: 'kg' },
+      initialSpeed: { value: 8, unit: 'm/s' },
+      gravity: { value: 10, unit: 'm/s²' },
+    },
+    questions: ['最低点临界初速度', '绳中张力符号'],
+    warnings: [],
+  };
+
+  await page.route('**/api/parse', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ ok: true, drafts: [rod, rope] }),
+  }));
+  await page.route('**/api/solve', route => {
+    const draft = route.request().postDataJSON();
+    const length = draft.parameters.length.value;
+    const speed = draft.parameters.initialSpeed.value;
+    const gravity = draft.parameters.gravity.value;
+    const isRod = draft.topic === 'vertical-circle-rod';
+    const critical = isRod
+      ? Math.sqrt(4 * gravity * length)
+      : Math.sqrt(5 * gravity * length);
+    const solution = {
+      draft,
+      answers: [
+        { label: '最低点临界初速度', quantity: { value: Number(critical.toFixed(2)), unit: 'm/s' } },
+        {
+          label: isRod ? '杆力（最高点）' : '绳中张力（最低点）',
+          quantity: { value: isRod ? -10 : 1 * speed * speed / length + 10, unit: 'N' },
+        },
+      ],
+      steps: [
+        { id: 'critical', title: '求最低点临界初速度', explanation: '由最高点临界或恰好完整圆周条件得到临界值。', formula: isRod ? 'v₀ = √(4gL)' : 'v₀ = √(5gL)', seriesIds: ['circle'] },
+        { id: 'force', title: '分析约束力符号', explanation: isRod ? '杆力可拉可推，正负表示方向。' : '轻绳只能提供指向圆心的拉力。', formula: isRod ? 'N_top < 0 表示杆向下推' : 'T_min = mv²/L + mg', seriesIds: ['constraint'] },
+      ],
+      scene: {
+        xLabel: '角位置',
+        yLabel: '约束力',
+        unit: '',
+        xUnit: 'rad',
+        yUnit: 'N',
+        series: [
+          { id: 'circle', label: '竖直圆周轨迹', kind: 'trajectory', points: Array.from({ length: 13 }, (_, i) => ({ x: i / 12 * 2 * Math.PI, y: Math.cos(i / 12 * 2 * Math.PI) })) },
+          { id: 'constraint', label: isRod ? '杆力符号曲线' : '绳拉力符号曲线', kind: 'guide', points: [{ x: 0, y: 1 }, { x: Math.PI, y: isRod ? -1 : 0 }] },
+        ],
+      },
+      controls: [
+        { key: 'length', label: '杆或绳长', min: 1, max: 5, step: 0.1 },
+        { key: 'initialSpeed', label: '最低点初速度', min: 0, max: 20, step: 0.1 },
+      ],
+    };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, solution }) });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('输入题目文字').fill('竖直圆周轻杆和轻绳题');
+  await page.getByRole('button', { name: '识别文字题目' }).click();
+
+  for (const [index, topic] of [
+    { title: '轻杆竖直圆周运动', length: '杆长', constraint: '杆力（最高点）', constraintValue: '-10', critical: '6.32' },
+    { title: '轻绳竖直圆周运动', length: '绳长', constraint: '绳中张力（最低点）', constraintValue: '+74', critical: '7.07' },
+  ].entries()) {
+    if (index > 0) {
+      await page.getByLabel('输入题目文字').fill('竖直圆周轻杆和轻绳题');
+      await page.getByRole('button', { name: '识别文字题目' }).click();
+    }
+    await page.getByRole('heading', { name: topic.title }).waitFor();
+    await page.getByRole('button', { name: '选择这题' }).nth(topic.title.startsWith('轻杆') ? 0 : 1).click();
+    await expect(page.getByRole('heading', { name: '核对题目' })).toBeVisible();
+    await expect(page.locator('#review-parameters')).toContainText(topic.length);
+    await expect(page.locator('#review-parameters')).toContainText('最低点初速度');
+    await page.getByRole('button', { name: '确认并求解' }).click();
+    await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
+    await expect(page.locator('#result-topic')).toHaveText(topic.title);
+    await expect(page.locator('#answers')).toContainText(topic.critical);
+    await expect(page.locator('#answers article').filter({ hasText: topic.constraint }).locator('strong')).toContainText(topic.constraintValue);
+    await page.getByRole('button', { name: /求最低点临界初速度/ }).click();
+    await expect(page.locator('[data-series="circle"]')).toHaveClass(/active/);
+    await page.locator('[data-legend="constraint"]').click();
+    await expect(page.locator('[data-series="constraint"]')).toHaveClass(/active/);
+    await page.locator('[data-control="length"]').fill(topic.title.startsWith('轻杆') ? '2' : '3');
+    await page.getByRole('button', { name: '应用参数' }).click();
+    await expect(page.locator('[data-control="length"]')).toHaveValue(topic.title.startsWith('轻杆') ? '2' : '3');
+    await page.getByRole('button', { name: '恢复原题' }).click();
+    await expect(page.locator('[data-control="length"]')).toHaveValue('1');
+    if (topic.title.startsWith('轻杆')) {
+      await page.getByRole('button', { name: '解另一题' }).click();
+    }
+  }
+});
+
 const draft = {
   id: 'api-projectile',
   source: 'text',

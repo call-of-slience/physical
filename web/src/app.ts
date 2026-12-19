@@ -172,11 +172,18 @@ function labelFor(key: string, topic: ProblemDraft['topic']) {
     amplitude: '振幅',
     restitution: '恢复系数',
     frictionCoefficient: '动摩擦因数',
-    length: '导线长度',
+    length: topic === 'vertical-circle-rod'
+      ? '杆长'
+      : topic === 'vertical-circle-rope'
+        ? '绳长'
+        : topic === 'resistance-law'
+          ? '导线长度'
+          : '长度',
     diameter: '导线直径',
     slitWidth: '缝宽',
     wavelength: '光波长',
     screenDist: '缝屏距离',
+    initialSpeed: '最低点初速度',
   } as Record<string, string>)[key] ?? key;
 }
 
@@ -202,6 +209,18 @@ function descriptionFor(key: string, topic: ProblemDraft['topic']) {
       slitWidth: '单缝的宽度',
       wavelength: '入射单色可见光的真空波长',
       screenDist: '缝到观察屏的垂直距离',
+    },
+    'vertical-circle-rod': {
+      length: '轻杆的长度；杆可提供拉力，也可提供推力',
+      initialSpeed: '物体经过最低点时的初速度',
+      mass: '随圆周运动小球的质量',
+      gravity: '重力加速度；正常值约为 9.8 m/s²',
+    },
+    'vertical-circle-rope': {
+      length: '轻绳的长度，即圆周运动半径',
+      initialSpeed: '物体经过最低点时的初速度',
+      mass: '随圆周运动小球的质量',
+      gravity: '重力加速度；正常值约为 9.8 m/s²',
     },
   } as Record<string, Record<string, string>>)[topic]?.[key];
 }
@@ -326,7 +345,11 @@ function openResult(solution: SolvedProblem, offlineExample = false, resetOrigin
   isOfflineExample = offlineExample;
   $('result-topic').textContent = topicLabel(solution.draft.topic);
   $('result-statement').textContent = solution.draft.statement;
-  $('answers').innerHTML = solution.answers.map(answer => `<article><p>${escapeHtml(answer.label)}</p><strong>${formatNumber(answer.quantity.value)} <small>${escapeHtml(displayUnit(answer.quantity.unit))}</small></strong></article>`).join('');
+  $('answers').innerHTML = solution.answers.map(answer => {
+    const constraint = isConstraintAnswer(answer.label);
+    const value = formatAnswerValue(answer.quantity.value, constraint);
+    return `<article${constraint ? ' class="constraint-answer"' : ''}><p>${escapeHtml(answer.label)}</p><strong>${value} <small>${escapeHtml(displayUnit(answer.quantity.unit))}</small></strong></article>`;
+  }).join('');
   renderSteps(solution);
   renderPlot(solution);
   renderControls(solution);
@@ -357,6 +380,8 @@ function topicLabel(topic: string) {
     'sliding-friction': '滑动摩擦力',
     'resistance-law': '电阻定律',
     'single-slit': '单缝衍射',
+    'vertical-circle-rod': '轻杆竖直圆周运动',
+    'vertical-circle-rope': '轻绳竖直圆周运动',
     unknown: '待确认题目',
   } as Record<string, string>)[topic] ?? '物理题';
 }
@@ -435,7 +460,8 @@ function renderControls(solution: SolvedProblem) {
     const quantity = solution.draft.parameters[control.key];
     const unit = quantity?.unit ?? '';
     const output = unit ? `${quantity?.value ?? 0} ${displayUnit(unit)}` : String(quantity?.value ?? 0);
-    return `<label><span class="slider-label">${escapeHtml(control.label)} <output>${escapeHtml(output)}</output></span><input type="range" data-control="${control.key}" data-unit="${escapeHtml(unit)}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
+    const label = labelFor(control.key, solution.draft.topic) === control.key ? control.label : labelFor(control.key, solution.draft.topic);
+    return `<label><span class="slider-label">${escapeHtml(label)} <output>${escapeHtml(output)}</output></span><input type="range" data-control="${control.key}" data-unit="${escapeHtml(unit)}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
   }).join('');
   document.querySelectorAll<HTMLInputElement>('[data-control]').forEach(input => input.addEventListener('input', () => {
     const unit = input.dataset.unit;
@@ -500,6 +526,16 @@ function formatNumber(value: number) {
     return Number(value.toPrecision(4)).toExponential();
   }
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function isConstraintAnswer(label: string) {
+  return /约束力|杆力|绳力|绳中张力|绳上张力|拉力|支持力|推力/.test(label);
+}
+
+function formatAnswerValue(value: number, constraint: boolean) {
+  const formatted = formatNumber(value);
+  if (constraint && value > 0) return `+${formatted}`;
+  return formatted;
 }
 
 function displayUnit(unit: string) {
