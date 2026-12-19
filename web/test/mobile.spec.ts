@@ -335,7 +335,7 @@ test('下一批四题型显示共享字段并支持联动、调参和恢复', as
         duration: { value: 2, unit: 's' },
       },
       fields: [
-        ['angle', '倾角', 'deg'],
+        ['angle', '倾角', '°'],
         ['gravity', '重力加速度', 'm/s²'],
         ['duration', '时长', 's'],
       ],
@@ -437,6 +437,164 @@ test('下一批四题型显示共享字段并支持联动、调参和恢复', as
   }
 });
 
+test('第四批四题型保留8项并支持参数含义核对、图线联动和恢复', async ({ page }) => {
+  const topics = [
+    {
+      id: 'inelastic',
+      topic: 'collision-inelastic',
+      title: '一维非弹性碰撞',
+      statement: '物体 1 质量 2 kg、碰前速度 4 m/s，物体 2 质量 1 kg、碰前速度 -1 m/s，恢复系数为 0.5。',
+      parameters: {
+        m1: { value: 2, unit: 'kg' },
+        m2: { value: 1, unit: 'kg' },
+        v1: { value: 4, unit: 'm/s' },
+        v2: { value: -1, unit: 'm/s' },
+        restitution: { value: 0.5, unit: '1' },
+      },
+      fields: [
+        ['m1', '物体 1 质量', 'kg'],
+        ['m2', '物体 2 质量', 'kg'],
+        ['v1', '物体 1 碰前速度', 'm/s'],
+        ['v2', '物体 2 碰前速度', 'm/s'],
+        ['restitution', '恢复系数', '无量纲'],
+      ],
+      adjustKey: 'restitution',
+    },
+    {
+      id: 'friction',
+      topic: 'sliding-friction',
+      title: '滑动摩擦力',
+      statement: '物体在水平面上匀速滑动，动摩擦因数 0.2，质量 5 kg，重力加速度 10 m/s²。',
+      parameters: {
+        frictionCoefficient: { value: 0.2, unit: '1' },
+        mass: { value: 5, unit: 'kg' },
+        gravity: { value: 10, unit: 'm/s²' },
+      },
+      fields: [
+        ['frictionCoefficient', '动摩擦因数', '无量纲'],
+        ['mass', '质量', 'kg'],
+        ['gravity', '重力加速度', 'm/s²'],
+      ],
+      adjustKey: 'frictionCoefficient',
+    },
+    {
+      id: 'resistance',
+      topic: 'resistance-law',
+      title: '电阻定律',
+      statement: '室温下铜导线长度 2 m，直径 1 mm。',
+      parameters: {
+        length: { value: 2, unit: 'm' },
+        diameter: { value: 1, unit: 'mm' },
+      },
+      fields: [
+        ['length', '导线长度', 'm'],
+        ['diameter', '导线直径', 'mm'],
+      ],
+      adjustKey: 'length',
+    },
+    {
+      id: 'single-slit',
+      topic: 'single-slit',
+      title: '单缝衍射',
+      statement: '单缝宽度 0.2 mm，波长 500 nm，缝屏距离 1 m。',
+      parameters: {
+        slitWidth: { value: 0.2, unit: 'mm' },
+        wavelength: { value: 500, unit: 'nm' },
+        screenDist: { value: 1, unit: 'm' },
+      },
+      fields: [
+        ['slitWidth', '缝宽', 'mm'],
+        ['wavelength', '光波长', 'nm'],
+        ['screenDist', '缝屏距离', 'm'],
+      ],
+      adjustKey: 'screenDist',
+    },
+  ];
+  const drafts = [...topics, ...topics.slice(0, 4)].map((topic, index) => ({
+    id: `fourth-${index + 1}`,
+    source: 'text',
+    statement: topic.statement,
+    topic: topic.topic,
+    parameters: topic.parameters,
+    questions: ['求解结果'],
+    warnings: [],
+  }));
+
+  await page.route('**/api/parse', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ ok: true, drafts }),
+  }));
+  await page.route('**/api/solve', route => {
+    const draft = route.request().postDataJSON();
+    const topic = topics.find(item => item.topic === draft.topic)!;
+    const quantity = draft.parameters[topic.adjustKey];
+    const value = quantity.value;
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        solution: {
+          draft,
+          answers: [{ label: '求解结果', quantity: { value, unit: quantity.unit } }],
+          steps: [
+            { id: 'result', title: '求解核心结果', explanation: '代入核对后的物理参数。', formula: '按题型公式求解', seriesIds: ['main'] },
+            { id: 'reference', title: '检查参考曲线', explanation: '核对结果与图线的对应关系。', formula: '', seriesIds: ['reference'] },
+          ],
+          scene: {
+            xLabel: '位置',
+            yLabel: '相关量',
+            unit: '',
+            xUnit: 'm',
+            yUnit: quantity.unit,
+            series: [
+              { id: 'main', label: '计算曲线', kind: 'trajectory', points: [{ x: 0, y: 0 }, { x: 2, y: value }] },
+              { id: 'reference', label: '参考曲线', kind: 'guide', points: [{ x: 0, y: 0 }, { x: 2, y: value / 2 }] },
+            ],
+          },
+          controls: Object.entries(draft.parameters).map(([key, parameter]) => ({
+            key,
+            label: key,
+            min: 0,
+            max: 100,
+            step: 0.1,
+          })),
+        },
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('输入题目文字').fill('第四批题型');
+  await page.getByRole('button', { name: '识别文字题目' }).click();
+  await expect(page.getByRole('heading', { name: '选择要解的题目' })).toBeVisible();
+  await expect(page.locator('#draft-list .draft')).toHaveCount(8);
+  for (const topic of topics) {
+    await expect(page.locator('#draft-list')).toContainText(topic.title);
+  }
+
+  await page.getByRole('button', { name: '选择这题' }).first().click();
+  await expect(page.getByRole('heading', { name: '核对题目' })).toBeVisible();
+  for (const [key, label, unit] of topics[0].fields) {
+    const field = page.locator('#review-parameters label').filter({ has: page.locator(`[data-param="${key}"]`) });
+    await expect(field).toContainText(label);
+    await expect(field.locator('.parameter-description')).not.toBeEmpty();
+    await expect(field.locator('.number-field > span')).toHaveText(unit);
+  }
+  await page.getByRole('button', { name: '确认并求解' }).click();
+  await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
+  await expect(page.locator('#result-topic')).toHaveText('一维非弹性碰撞');
+  await page.getByRole('button', { name: /求解核心结果/ }).click();
+  await expect(page.locator('[data-series="main"]')).toHaveClass(/active/);
+  await page.locator('[data-legend="reference"]').click();
+  await expect(page.locator('[data-series="reference"]')).toHaveClass(/active/);
+  await page.locator('[data-control="restitution"]').fill('0.8');
+  await page.getByRole('button', { name: '应用参数' }).click();
+  await expect(page.locator('#answers strong').first()).toContainText('0.8');
+  await page.getByRole('button', { name: '恢复原题' }).click();
+  await expect(page.locator('[data-control="restitution"]')).toHaveValue('0.5');
+  await expect(page.locator('#answers strong').first()).toContainText('0.5');
+});
+
 test('第三批四题型显示共享字段并支持核对、场景联动和恢复', async ({ page }) => {
   const topics = [
     {
@@ -488,7 +646,7 @@ test('第三批四题型显示共享字段并支持核对、场景联动和恢�
       fields: [
         ['f1', '分力 1', 'N'],
         ['f2', '分力 2', 'N'],
-        ['angleDeg', '两力夹角', 'deg'],
+        ['angleDeg', '两力夹角', '°'],
       ],
       adjustKey: 'angleDeg',
     },

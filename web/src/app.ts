@@ -130,7 +130,7 @@ function openReview(draft: ProblemDraft) {
   const units = draft.topic === 'unknown' ? {} : parameterUnits[draft.topic];
   const fields = { ...units, ...Object.fromEntries(Object.entries(draft.parameters).map(([key, quantity]) => [key, quantity.unit])) };
   params.innerHTML = Object.entries(fields).map(([key, unit]) => `
-    <label>${escapeHtml(labelFor(key, draft.topic))}<span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(unit)}</span></span></label>
+    <label><span>${escapeHtml(labelFor(key, draft.topic))}</span><small class="parameter-description">${escapeHtml(descriptionFor(key, draft.topic))}</small><span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(displayUnit(unit))}</span></span></label>
   `).join('');
   show('review');
   $('review-title').focus();
@@ -151,7 +151,40 @@ function labelFor(key: string, topic: ProblemDraft['topic']) {
     electricFieldY: '电场强度（沿 y 轴）', magneticFieldZ: '磁感应强度（沿 z 轴）',
     springConstant: '弹簧劲度系数',
     amplitude: '振幅',
+    restitution: '恢复系数',
+    frictionCoefficient: '动摩擦因数',
+    length: '导线长度',
+    diameter: '导线直径',
+    slitWidth: '缝宽',
+    wavelength: '光波长',
+    screenDist: '缝屏距离',
   } as Record<string, string>)[key] ?? key;
+}
+
+function descriptionFor(key: string, topic: ProblemDraft['topic']) {
+  return ({
+    'collision-inelastic': {
+      m1: '物体 1 的质量；物体 1 在碰撞前位于左侧',
+      m2: '物体 2 的质量；与物体 1 共线碰撞',
+      v1: '物体 1 在碰撞前沿 +x 方向的速度',
+      v2: '物体 2 在碰撞前沿 +x 方向的速度',
+      restitution: '恢复系数；0 表示完全非弹性，接近 1 表示越接近完全弹性',
+    },
+    'sliding-friction': {
+      frictionCoefficient: '水平接触面的动摩擦因数；用于计算正压力与摩擦力',
+      mass: '物体的质量',
+      gravity: '重力加速度；正常值约为 9.8 m/s²',
+    },
+    'resistance-law': {
+      length: '室温下铜导线沿长度方向的尺寸',
+      diameter: '铜导线圆截面的直径',
+    },
+    'single-slit': {
+      slitWidth: '单缝的宽度',
+      wavelength: '入射单色可见光的真空波长',
+      screenDist: '缝到观察屏的垂直距离',
+    },
+  } as Record<string, Record<string, string>>)[topic]?.[key] ?? '题目参数的物理量及单位';
 }
 
 $<HTMLFormElement>('text-form').addEventListener('submit', event => {
@@ -263,7 +296,7 @@ function openResult(solution: SolvedProblem, offlineExample = false, resetOrigin
   isOfflineExample = offlineExample;
   $('result-topic').textContent = topicLabel(solution.draft.topic);
   $('result-statement').textContent = solution.draft.statement;
-  $('answers').innerHTML = solution.answers.map(answer => `<article><p>${escapeHtml(answer.label)}</p><strong>${formatNumber(answer.quantity.value)} <small>${escapeHtml(answer.quantity.unit)}</small></strong></article>`).join('');
+  $('answers').innerHTML = solution.answers.map(answer => `<article><p>${escapeHtml(answer.label)}</p><strong>${formatNumber(answer.quantity.value)} <small>${escapeHtml(displayUnit(answer.quantity.unit))}</small></strong></article>`).join('');
   renderSteps(solution);
   renderPlot(solution);
   renderControls(solution);
@@ -290,6 +323,10 @@ function topicLabel(topic: string) {
     'collision-elastic': '一维完全弹性碰撞',
     'force-composition': '两共点力的合成',
     'em-combined-field': '匀强电磁场中的粒子运动',
+    'collision-inelastic': '一维非弹性碰撞',
+    'sliding-friction': '滑动摩擦力',
+    'resistance-law': '电阻定律',
+    'single-slit': '单缝衍射',
     unknown: '待确认题目',
   } as Record<string, string>)[topic] ?? '物理题';
 }
@@ -339,8 +376,8 @@ function renderPlot(solution: SolvedProblem) {
   }).join('');
   const xUnit = solution.scene.xUnit ?? solution.scene.unit;
   const yUnit = solution.scene.yUnit ?? solution.scene.unit;
-  const xAxis = xUnit ? `${solution.scene.xLabel}（${xUnit}）` : solution.scene.xLabel;
-  const yAxis = yUnit ? `${solution.scene.yLabel}（${yUnit}）` : solution.scene.yLabel;
+  const xAxis = xUnit ? `${solution.scene.xLabel}（${displayUnit(xUnit)}）` : solution.scene.xLabel;
+  const yAxis = yUnit ? `${solution.scene.yLabel}（${displayUnit(yUnit)}）` : solution.scene.yLabel;
   plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(xAxis)}与${escapeHtml(yAxis)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" text-anchor="middle" class="axis">${escapeHtml(xAxis)}</text><text x="${padding.left}" y="24" class="axis">${escapeHtml(yAxis)}</text></svg>`;
   $('legend').innerHTML = solution.scene.series.map(series => `<li><button type="button" aria-pressed="false" data-legend="${series.id}"><span class="swatch ${series.kind}"></span>${escapeHtml(series.label)}</button></li>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => button.addEventListener('click', () => highlightSeries([button.dataset.legend ?? ''])));
@@ -367,12 +404,12 @@ function renderControls(solution: SolvedProblem) {
   $('sliders').innerHTML = solution.controls.map(control => {
     const quantity = solution.draft.parameters[control.key];
     const unit = quantity?.unit ?? '';
-    const output = unit ? `${quantity?.value ?? 0} ${unit}` : String(quantity?.value ?? 0);
+    const output = unit ? `${quantity?.value ?? 0} ${displayUnit(unit)}` : String(quantity?.value ?? 0);
     return `<label><span class="slider-label">${escapeHtml(control.label)} <output>${escapeHtml(output)}</output></span><input type="range" data-control="${control.key}" data-unit="${escapeHtml(unit)}" min="${control.min}" max="${control.max}" step="${control.step}" value="${quantity?.value ?? control.min}"></label>`;
   }).join('');
   document.querySelectorAll<HTMLInputElement>('[data-control]').forEach(input => input.addEventListener('input', () => {
     const unit = input.dataset.unit;
-    input.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(unit ? `${input.value} ${unit}` : input.value));
+    input.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(unit ? `${input.value} ${displayUnit(unit)}` : input.value));
   }));
 }
 
@@ -433,6 +470,12 @@ function formatNumber(value: number) {
     return Number(value.toPrecision(4)).toExponential();
   }
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function displayUnit(unit: string) {
+  if (unit === '1') return '无量纲';
+  if (unit === 'deg') return '°';
+  return unit;
 }
 
 const heroCanvas = $<HTMLCanvasElement>('hero-plot');
