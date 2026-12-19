@@ -93,6 +93,61 @@ test.after(async () => {
   await closeOcr();
 });
 
+const releaseStem = '长为l的轻杆竖直放置，上端固定质量为m的小球，下端连接在水平地面的固定点，无摩擦转动。受轻微扰动后，小球和杆从静止开始一起运动。当两者间弹力为0时，小球脱离轻杆。重力加速度为g，不计空气阻力。';
+const releaseQuestions = `（1）求小球接触地面瞬间的速度大小。
+（2）求落地速度与水平面夹角α的正切值。
+（3）小球与地面碰撞前后，竖直方向分速度大小相等、方向相反，水平方向分速度相等。碰撞后瞬间，弹射装置使小球分裂成两部分，两部分速度方向均与小球分裂前瞬间的速度方向成θ角，0<θ<π/2。设两部分质量之比为k，弹射装置释放的能量为E。
+（i）求E与k的关系。
+（ii）当E最小时，若分裂后两部分第一次落地时刻相同，求两部分第一次落地点的间距d。`;
+
+test('最高点释放的三个小问共用题干，字母题不补造数值，下一大题独立', async () => {
+  const text = [releaseStem, releaseQuestions, '2. 从高20 m处以10 m/s的速度水平抛出小球，取g=10 m/s²，求落地时间。'].join('\n');
+  const result = await json(await postJson({ text }));
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map(d => d.topic), ['rod-release-split', 'horizontal-projectile']);
+  assert.deepEqual(result.drafts[0].parameters, {});
+  assert.equal(result.drafts[0].questions.length, 4);
+  assert.match(result.drafts[0].statement, /落地点的间距/);
+});
+
+test('最高点释放支持纯脱杆和带数值的反弹分裂', async () => {
+  const stem = releaseStem.replace('长为l', '长为1 m').replace('质量为m', '质量为2 kg').replace('为g', '为10 m/s²');
+  const simple = await json(await postJson({ text: stem + '求小球落地速率。' }));
+  assert.ok(simple.ok);
+  assert.equal(simple.drafts[0].topic, 'rod-release');
+  const parameters = { length: { value: 1, unit: 'm' }, gravity: { value: 10, unit: 'm/s²' } };
+  assert.deepEqual(simple.drafts[0].parameters, parameters);
+  const result = await json(await postJson({ text: stem + releaseQuestions.replace('成θ角', '成θ=30°角').replace('之比为k', '之比为k=2') }));
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'rod-release-split');
+  assert.deepEqual(result.drafts[0].parameters, {
+    ...parameters, mass: { value: 2, unit: 'kg' }, angle: { value: 30, unit: 'deg' }, massRatio: { value: 2, unit: '1' },
+  });
+});
+
+test('不符合零杆力脱离或空间分裂条件的题目不套用公式', async () => {
+  for (const text of [
+    releaseStem.replace('为0时', '为10 N时'),
+    releaseStem.replace('不计空气阻力', '考虑空气阻力'),
+    releaseStem.replace('无摩擦', '有摩擦'),
+    releaseStem + releaseQuestions.replace('方向相反', '方向相同'),
+    releaseStem + releaseQuestions.replace('水平方向分速度相等', '水平分速度减半'),
+    releaseStem + releaseQuestions + '分裂后仍在原竖直平面内运动。',
+    '轻杆竖直放置，上端固定小球，小球内安装弹射装置，求速度。',
+  ]) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, 'unknown', text);
+  }
+});
+
+test('最低点题可以忽略空气阻力，并提示缺少的重力加速度', async () => {
+  const result = await json(await postJson({ text: '轻杆末端小球在竖直平面内做圆周运动，在最低点以初速度8 m/s出发，杆长1 m，质量1 kg，忽略空气阻力，求最高点速度。' }));
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'vertical-circle-rod');
+  assert.deepEqual(result.drafts[0].warnings, ['未识别到重力加速度，请补充。']);
+});
+
 test('文本单题：平抛题提取全部参数和求解要求', async () => {
   const response = await postJson({ text: '从高20 m处以10 m/s的速度水平抛出小球，取g=10 m/s²，求落地时间和水平射程。' });
   assert.equal(response.status, 200);

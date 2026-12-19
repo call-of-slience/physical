@@ -1,5 +1,6 @@
 // 把输入的文字拆成一道道题，并生成题目草稿。
-import type { ProblemDraft, Quantity, Topic } from '../shared/contracts.ts';
+import type { ProblemDraft, Quantity, Topic } from '../../shared/contracts.ts';
+import { isReleaseStem, parseRodRelease } from './rod-release.ts';
 import { extractParams } from './extract.ts';
 import { normalizeText } from './numbers.ts';
 import { detectTopic } from './topic.ts';
@@ -21,7 +22,6 @@ export interface SplitItem {
 export function splitItems(lines: string[]): SplitItem[] {
   const items: SplitItem[] = [];
   let current: SplitItem | null = null;
-  let seenNumber = false;
   for (const rawLine of lines) {
     const line = normalizeText(rawLine);
     if (!line) continue;
@@ -30,9 +30,9 @@ export function splitItems(lines: string[]): SplitItem[] {
     // 但题号之后必须紧跟文字：以数字开头的普通内容行（如“10 m/s 的速度”）不算新题。
     // OCR 可能在题号后多识别出标点（如把“3.”认成“3.,”），一并去掉。
     const rest = match ? line.slice(match[0].length).replace(/^[\s.,，、;；:：]+/, '') : '';
-    const startsItem = !!match && /^[\u4e00-\u9fffA-Za-z(（]/.test(rest.trim());
+    const subquestion = /^\(\s*[123]\s*\)/.test(line) && current && isReleaseStem(current.text);
+    const startsItem = !!match && !subquestion && /^[\u4e00-\u9fffA-Za-z(（]/.test(rest.trim());
     if (startsItem) {
-      seenNumber = true;
       current = { text: '', number: match![1] };
       items.push(current);
     }
@@ -59,8 +59,11 @@ function findQuestions(text: string): string[] {
 /** 生成一道题的草稿。题型无法判断时 topic 为 unknown，参数留空。 */
 export function buildDraft(item: SplitItem, source: ProblemDraft['source'], index: number): ProblemDraft {
   const statement = item.text.trim();
+  const id = `${source}-${index + 1}`;
+  const release = parseRodRelease(statement, source);
+  if (release) return { id, source, statement, ...release };
   const warnings: string[] = [];
-  const spec = detectTopic(statement);
+  const spec = isReleaseStem(statement) ? null : detectTopic(statement);
   let parameters: Record<string, Quantity> = {};
   let topic: Topic | 'unknown' = 'unknown';
   if (!spec) {
@@ -74,7 +77,7 @@ export function buildDraft(item: SplitItem, source: ProblemDraft['source'], inde
   const questions = findQuestions(statement);
   if (questions.length === 0) warnings.push('未识别到求解要求，请在草稿中补充要计算的量。');
   return {
-    id: source === 'photo' ? `photo-${index + 1}` : `text-${index + 1}`,
+    id,
     source,
     statement,
     topic,

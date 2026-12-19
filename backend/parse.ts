@@ -1,6 +1,6 @@
 // POST /api/parse：接收 JSON 文本或 multipart 照片，返回题目草稿（ParseResult）。
 import type { ParseResult, ProblemDraft } from '../shared/contracts.ts';
-import { MAX_PHOTO_BYTES, OcrError, preparePhoto, recognizeLines } from './ocr/engine.ts';
+import { MAX_PHOTO_BYTES, OcrError, preparePhoto, recognizeLines, retrySmallChinese } from './ocr/engine.ts';
 import { buildDraft, parseLines } from './parse/draft.ts';
 import { recognizeWithVision, VisionError } from './ocr/vision.ts';
 
@@ -150,10 +150,19 @@ export async function handleParse(request: Request, mode: 'local' | 'ai' = 'loca
     const status = code === 'PHOTO_UNREADABLE' ? 422 : 503;
     return parseError(status, code, error instanceof Error ? error.message : 'OCR 识别失败。');
   }
-  if (lines.length === 0) {
+  let drafts = parseLines(lines.map((line) => line.text), 'photo');
+  if (!drafts.some(draft => draft.topic !== 'unknown')) {
+    // 第二次识别失败时仍可核对和修改首次转写，绝不自动发送到 AI 服务。
+    const retry = await retrySmallChinese(photo).catch(() => []);
+    const candidates = parseLines(retry.map(line => line.text), 'photo');
+    if (candidates.some(draft => draft.topic !== 'unknown') || !drafts.length) {
+      drafts = candidates;
+      for (const draft of drafts) draft.warnings.push('图片较小，部分字词和符号可能有误。请对照原图核对条件。');
+    }
+  }
+  if (!drafts.length && !lines.length) {
     return parseError(422, 'NO_TEXT_FOUND', '照片中没有识别到文字，请拍清楚题目后再试。');
   }
-  const drafts = parseLines(lines.map((line) => line.text), 'photo');
   if (drafts.length === 0) {
     return parseError(422, 'UNREADABLE_PHOTO', '没有识别出题目，请拍清楚题目后再试。');
   }

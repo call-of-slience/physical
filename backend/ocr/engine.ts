@@ -32,6 +32,7 @@ export interface OcrTextLine {
 
 let langDir: string | null = null;
 let workerPromise: Promise<Worker> | null = null;
+let chineseWorkerPromise: Promise<Worker> | null = null;
 
 // 两个语言包位于不同的目录，而 tesseract.js 只接受一个 langPath，
 // 所以首次识别时把两个 traineddata.gz 复制到一个临时目录。
@@ -69,11 +70,12 @@ function getWorker(): Promise<Worker> {
 
 /** 释放引擎和临时目录。识别结束或进程退出时调用。 */
 export async function closeOcr(): Promise<void> {
-  const pending = workerPromise;
+  const pending = [workerPromise, chineseWorkerPromise];
   const dir = langDir;
   workerPromise = null;
+  chineseWorkerPromise = null;
   langDir = null;
-  if (pending) await pending.then((worker) => worker.terminate()).catch(() => {});
+  await Promise.all(pending.map(worker => worker?.then(w => w.terminate()).catch(() => {})));
   if (dir) rmSync(dir, { recursive: true, force: true });
 }
 
@@ -101,7 +103,29 @@ export async function preparePhoto(bytes: Uint8Array): Promise<Buffer> {
 
 /** 识别一张已预处理的照片，返回每一行文字及其置信度（0–100）。 */
 export async function recognizeLines(prepared: Buffer): Promise<OcrTextLine[]> {
-  const worker = await getWorker();
+  return readLines(await getWorker(), prepared);
+}
+
+/** 小截图的汉字笔画容易被锐化破坏。仅在常规识别失败后换中文模型重试。 */
+export async function retrySmallChinese(photo: Uint8Array): Promise<OcrTextLine[]> {
+  const input = sharp(photo, { limitInputPixels: MAX_PHOTO_PIXELS });
+  const { width, height } = await input.metadata();
+  const longSide = Math.max(width, height);
+  if (longSide > 900 || longSide < 100) return [];
+  const scale = Math.min(4, 2000 / longSide);
+  const enlarged = await input.rotate().resize({ width: Math.round(width * scale) })
+    .grayscale().normalise().png().toBuffer();
+  const { langPath } = require('@tesseract.js-data/chi_sim') as { langPath: string };
+  chineseWorkerPromise ??= createWorker('chi_sim', OEM.LSTM_ONLY, {
+    langPath: join(langPath, '..', '4.0.0_best_int'), gzip: true, cacheMethod: 'none', errorHandler: () => {},
+  }).catch((error: unknown) => {
+    chineseWorkerPromise = null;
+    throw error;
+  });
+  return readLines(await chineseWorkerPromise, enlarged);
+}
+
+async function readLines(worker: Worker, prepared: Buffer): Promise<OcrTextLine[]> {
   let data: Page;
   try {
     ({ data } = await worker.recognize(prepared, {}, { text: true, blocks: true }));

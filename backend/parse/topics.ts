@@ -1,5 +1,5 @@
 // 题型的识别规则：判断题型的关键词，以及各参数在题面中的写法。
-import type { Topic } from '../shared/contracts.ts';
+import type { Topic } from '../../shared/contracts.ts';
 
 export interface ParamSpec {
   /** 参数键，与 shared/README.md 的参数表一致。 */
@@ -64,13 +64,13 @@ function hasZMagneticField(text: string): boolean {
 function hasVerticalCircleContext(text: string): boolean {
   return /竖直.{0,12}圆周|圆周.{0,12}竖直/.test(text)
     && /小球|球体/.test(text)
-    && /重力|g\s*[=为是]/i.test(text)
     && /最低点/.test(text)
     && /(?:初速度|初速|初始速度|切向速度|切线速度|速率|速度|v₀|v0)/i.test(text)
     && /(?:从|由)\s*最低点|最低点.{0,20}(?:出发|开始|以|给|获得|速度|速率)/.test(text);
 }
 
 function isUnsupportedVerticalCircle(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
+  text = text.replace(/(?:不计|忽略|不考虑|无)(?:空气阻力|摩擦力)/g, '');
   return /(?:静止释放|由静止释放|从静止释放)/.test(text)
     || params?.initialSpeed?.value === 0
     || /(?:脱离|脱开|脱落|离开).{0,8}(?:轻杆|轻绳|杆|绳)|(?:轻杆|轻绳|杆|绳).{0,8}(?:脱离|脱开|脱落|离开)/.test(text)

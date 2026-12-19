@@ -9,7 +9,7 @@ const MIN_TOPIC_SCORE = 2;
 export function detectTopic(text: string): TopicSpec | null {
   const mentionsVerticalConstraint = /竖直.{0,12}圆周|圆周.{0,12}竖直/.test(text)
     && /轻杆|轻质杆|刚性轻杆|轻质刚性杆|无质量.{0,4}杆|轻绳|轻质绳|无质量.{0,4}绳/.test(text);
-  const hasSupportedVerticalConstraint = TOPICS.some((spec) => {
+  const hasSupportedVerticalConstraint = mentionsVerticalConstraint && TOPICS.some((spec) => {
     if (spec.topic !== 'vertical-circle-rod' && spec.topic !== 'vertical-circle-rope') return false;
     return !spec.supported || spec.supported(text, extractParams(text, spec).params);
   });
