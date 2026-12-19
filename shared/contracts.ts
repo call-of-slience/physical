@@ -15,7 +15,11 @@ export type Topic =
   | 'uniform-circular-motion'
   | 'collision-elastic'
   | 'force-composition'
-  | 'em-combined-field';
+  | 'em-combined-field'
+  | 'collision-inelastic'
+  | 'sliding-friction'
+  | 'resistance-law'
+  | 'single-slit';
 
 export interface Quantity {
   value: number;

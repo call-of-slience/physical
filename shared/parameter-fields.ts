@@ -18,4 +18,8 @@ export const parameterUnits: Record<Topic, Record<string, string>> = {
   'collision-elastic': { m1: 'kg', m2: 'kg', v1: 'm/s', v2: 'm/s' },
   'force-composition': { f1: 'N', f2: 'N', angleDeg: 'deg' },
   'em-combined-field': { charge: 'C', mass: 'kg', electricFieldY: 'N/C', magneticFieldZ: 'T', speed: 'm/s', duration: 's' },
+  'collision-inelastic': { m1: 'kg', m2: 'kg', v1: 'm/s', v2: 'm/s', restitution: '1' },
+  'sliding-friction': { frictionCoefficient: '1', mass: 'kg', gravity: 'm/s²' },
+  'resistance-law': { length: 'm', diameter: 'mm' },
+  'single-slit': { slitWidth: 'mm', wavelength: 'nm', screenDist: 'm' },
 };
