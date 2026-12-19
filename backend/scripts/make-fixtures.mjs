@@ -11,6 +11,11 @@ export const PROJECTILE = ['1. 从高20 m处以10 m/s的速度水平抛出小球
 export const MAGNETIC = ['2. 一质量为m=0.1 kg、电荷量q=0.05 C的小球，', '以v=4 m/s的速度垂直进入磁感应强度B=0.5 T', '的匀强磁场，求小球在磁场中运动的轨道半径。'];
 export const REFRACTION = ['3. 一束光从空气射入折射率n=1.5的透明介质，', '入射角为30°，求折射角。'];
 export const UNIFORM_ACCELERATED = ['4. 一个物体初速度为v0=5 m/s，以加速度a=2 m/s²', '匀变速运动t=3 s，求末速度和位移。'];
+export const UNIFORM_ELECTRIC_FIELD = [
+  '5. 带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向',
+  '射入沿+y方向的匀强电场，电荷量q=-3 C，电场强度Ey=-2 N/C，',
+  '运动时间t=3 s，忽略重力，求竖直偏移和竖直加速度。',
+];
 
 function escapeXml(text) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -43,6 +48,7 @@ await page([MAGNETIC]).png().toFile(join(out, 'magnetic.png'));
 await page([REFRACTION]).png().toFile(join(out, 'refraction.png'));
 await page([PROJECTILE, MAGNETIC, REFRACTION]).png().toFile(join(out, 'three-problems.png'));
 await page([UNIFORM_ACCELERATED]).png().toFile(join(out, 'uniform-accelerated.png'));
+await page([UNIFORM_ELECTRIC_FIELD]).png().toFile(join(out, 'uniform-electric-field.png'));
 const photo = await photoLike(page([PROJECTILE, MAGNETIC], { font: 'Microsoft YaHei', size: 44 }));
 await sharp(photo).toFile(join(out, 'photo-two-problems.jpg'));
 const empty = await photoLike(page([['']], { font: 'Microsoft YaHei' }));

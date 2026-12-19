@@ -136,4 +136,55 @@ export const TOPICS: TopicSpec[] = [
       { key: 'workFunction', unit: 'eV', label: '逸出功', names: /^(?:逸出功|脱出功|功函数|W)$/ },
     ],
   },
+  {
+    topic: 'uniform-linear',
+    keywords: [[/一维匀速|匀速直线运动/, 3], [/沿x轴/, 1]],
+    supported: (text) => /(?:一维匀速|匀速直线运动)/.test(text) && /沿x轴/.test(text),
+    params: [
+      { key: 'initialVelocity', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|v₀|v0|v)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'uniform-electric-field',
+    keywords: [[/匀强电场/, 3], [/带电粒子|电荷量/, 1], [/沿\+?x方向|沿\+?y方向/, 1]],
+    supported: (text) => /匀强电场/.test(text)
+      && /粒子|带电/.test(text)
+      && /沿\+?x方向/.test(text)
+      && /沿\+?y方向/.test(text)
+      && /忽略重力/.test(text),
+    params: [
+      { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'electricFieldY', unit: 'N/C', label: '沿y轴的电场强度', names: /^(?:沿y轴电场强度|y方向电场强度|电场强度|场强|E_y|Ey|E)$/i },
+      { key: 'speed', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|速度|v₀|v0|v)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'spring-oscillator',
+    keywords: [[/弹簧振子/, 3], [/无阻尼/, 1], [/正最大位移|最大位移处/, 1]],
+    supported: (text) => /水平/.test(text)
+      && /无阻尼/.test(text)
+      && /弹簧振子/.test(text)
+      && /正最大位移|最大位移处/.test(text)
+      && /静止释放/.test(text),
+    params: [
+      { key: 'springConstant', unit: 'N/m', label: '弹簧劲度系数', names: /^(?:弹簧劲度系数|劲度系数|弹簧常量|弹簧系数|k)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'amplitude', unit: 'm', label: '振幅', names: /^(?:振幅|最大位移|A)$/ },
+    ],
+  },
+  {
+    topic: 'inclined-plane',
+    keywords: [[/光滑斜面/, 3], [/由静止|从静止/, 1], [/下滑/, 1]],
+    supported: (text) => /光滑斜面/.test(text)
+      && /由静止|从静止/.test(text)
+      && /下滑/.test(text),
+    params: [
+      { key: 'angle', unit: 'deg', label: '斜面倾角', names: /^(?:斜面倾角|倾角|θ|角度)$/ },
+      { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
 ];

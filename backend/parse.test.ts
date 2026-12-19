@@ -183,6 +183,78 @@ test('弱关键词与错误约束不能归入新增章节', async () => {
   }
 });
 
+test('下一批四类题型：识别参数并保留符号', async () => {
+  const cases = [
+    ['物体沿x轴做匀速直线运动，初速度v0=-5 m/s，运动时间t=4 s，求位移。', 'uniform-linear', {
+      initialVelocity: { value: -5, unit: 'm/s' }, duration: { value: 4, unit: 's' },
+    }],
+    ['带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向射入沿+y方向的匀强电场，电荷量q=-3 C，电场强度Ey=-2 N/C，运动时间t=3 s，忽略重力，求竖直偏移和竖直加速度。', 'uniform-electric-field', {
+      charge: { value: -3, unit: 'C' }, mass: { value: 2, unit: 'kg' }, electricFieldY: { value: -2, unit: 'N/C' },
+      speed: { value: 4, unit: 'm/s' }, duration: { value: 3, unit: 's' },
+    }],
+    ['水平无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，振幅A=0.2 m，从正最大位移处静止释放，求周期。', 'spring-oscillator', {
+      springConstant: { value: 4, unit: 'N/m' }, mass: { value: 1, unit: 'kg' }, amplitude: { value: 0.2, unit: 'm' },
+    }],
+    ['物体在倾角θ=30°的光滑斜面上由静止沿斜面下滑，取重力加速度g=10 m/s²，运动时间t=2 s，求沿斜面加速度和位移。', 'inclined-plane', {
+      angle: { value: 30, unit: 'deg' }, gravity: { value: 10, unit: 'm/s²' }, duration: { value: 2, unit: 's' },
+    }],
+  ] as const;
+  for (const [text, topic, parameters] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+    assert.deepEqual(result.drafts[0].parameters, parameters);
+    assert.deepEqual(result.drafts[0].warnings, []);
+  }
+});
+
+test('下一批题型：缺少的参数留空并逐项警告', async () => {
+  const cases = [
+    ['物体沿x轴做匀速直线运动，初速度v0=5 m/s，求位移。', 'uniform-linear', '未识别到运动时长，请补充。'],
+    ['带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向射入沿+y方向的匀强电场，电场强度Ey=2 N/C，运动时间t=3 s，忽略重力，求竖直偏移。', 'uniform-electric-field', '未识别到电荷量，请补充。'],
+    ['水平无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，从正最大位移处静止释放，求周期。', 'spring-oscillator', '未识别到振幅，请补充。'],
+    ['物体在倾角θ=30°的光滑斜面上由静止沿斜面下滑，运动时间t=2 s，求沿斜面加速度和位移。', 'inclined-plane', '未识别到重力加速度，请补充。'],
+  ] as const;
+  for (const [text, topic, warning] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+    assert.deepEqual(result.drafts[0].warnings, [warning]);
+  }
+});
+
+test('下一批题型：超出支持范围及与既有题型相近的题目不误判', async () => {
+  const cases = [
+    ['物体沿x轴做匀变速直线运动，初速度v0=5 m/s，加速度a=2 m/s²，求位移。', 'uniform-accelerated'],
+    ['带电粒子沿+x方向射入沿+x方向的匀强电场，忽略重力，求运动轨迹。', 'unknown'],
+    ['竖直无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，从正最大位移处静止释放，求周期。', 'unknown'],
+    ['物体在倾角θ=30°的粗糙斜面上由静止下滑，运动时间t=2 s，求位移。', 'unknown'],
+    ['一个物体在斜面上匀速下滑，求摩擦力。', 'unknown'],
+  ] as const;
+  for (const [text, topic] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+  }
+});
+
+test('多题和题目数量上限：四类新题型均按题号拆分，最多保留20题', async () => {
+  const statements = [
+    '物体沿x轴做匀速直线运动，初速度v0=5 m/s，运动时间t=2 s，求位移。',
+    '带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向射入沿+y方向的匀强电场，电荷量q=3 C，电场强度Ey=2 N/C，运动时间t=3 s，忽略重力，求竖直偏移。',
+    '水平无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，振幅A=0.2 m，从正最大位移处静止释放，求周期。',
+    '物体在倾角θ=30°的光滑斜面上由静止沿斜面下滑，取重力加速度g=10 m/s²，运动时间t=2 s，求沿斜面位移。',
+  ];
+  const text = Array.from({ length: 21 }, (_, index) => `${index + 1}. ${statements[index % statements.length]}`).join('\n');
+  const result = await json(await postJson({ text }));
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 20);
+  assert.deepEqual(result.drafts.slice(0, 4).map((draft) => draft.topic), [
+    'uniform-linear', 'uniform-electric-field', 'spring-oscillator', 'inclined-plane',
+  ]);
+  assert.equal(result.drafts[19].id, 'text-20');
+});
+
 test('折射题：只给出一个折射率时，两个折射率都留空并说明', async () => {
   const response = await postJson({ text: '一束光从空气射入折射率n=1.5的透明介质，入射角为30°，求折射角。' });
   const result = await json(response);
@@ -249,6 +321,23 @@ test('照片识别：真实新增题型匀变速运动经 OCR 成稿', async () 
   assert.equal(result.drafts[0].topic, 'uniform-accelerated');
   assert.equal(result.drafts[0].source, 'photo');
   assert.equal(result.drafts[0].statement.includes('匀变速'), true);
+});
+
+test('照片识别：真实匀强电场题经 OCR 保留正负参数', async () => {
+  const response = await postPhoto('uniform-electric-field.png');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 1);
+  assert.equal(result.drafts[0].topic, 'uniform-electric-field');
+  assert.equal(result.drafts[0].source, 'photo');
+  assert.deepEqual(result.drafts[0].parameters, {
+    charge: { value: -3, unit: 'C' },
+    mass: { value: 2, unit: 'kg' },
+    electricFieldY: { value: -2, unit: 'N/C' },
+    speed: { value: 4, unit: 'm/s' },
+    duration: { value: 3, unit: 's' },
+  });
 });
 
 test('照片失败：空白照片返回结构化错误', async () => {

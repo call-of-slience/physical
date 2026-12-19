@@ -61,4 +61,17 @@ node scripts/make-fixtures.mjs
 
 真实 OCR 验收图片为 `fixtures/uniform-accelerated.png`。其应识别为一维匀变速运动草稿，并保留题面原文与参数。
 
+## 下一批题型识别验收
+
+以下题干覆盖 `shared/README.md` 与 `shared/parameter-fields.ts` 中下一批题型的首批范围。文本解析只提取明确出现的参数；缺项留空并警告，显式正负号应保留。
+
+| 题型 | 可手算题干 | 核对结果 |
+| --- | --- | --- |
+| 一维匀速 | `物体沿x轴做匀速直线运动，初速度v0=-5 m/s，运动时间t=4 s，求位移。` | `uniform-linear`；位移 `-20 m` |
+| 匀强电场 | `带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向射入沿+y方向的匀强电场，电荷量q=-3 C，电场强度Ey=-2 N/C，运动时间t=3 s，忽略重力，求竖直偏移和竖直加速度。` | `uniform-electric-field`；加速度 `+3 m/s²`，偏移 `+13.5 m` |
+| 弹簧振子 | `水平无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，振幅A=0.2 m，从正最大位移处静止释放，求周期。` | `spring-oscillator`；周期 `π s` |
+| 光滑斜面 | `物体在倾角θ=30°的光滑斜面上由静止沿斜面下滑，取重力加速度g=10 m/s²，运动时间t=2 s，求沿斜面加速度和位移。` | `inclined-plane`；加速度 `5 m/s²`，位移 `10 m` |
+
+真实 OCR 验收图片为 `fixtures/uniform-electric-field.png`，测试应核对题型以及带符号的电荷量和电场强度。支持范围外的运动设置应返回 `unknown`；多题输入仍最多保留 20 道题。
+
 其余章节的接入顺序建议：先完成已有题型的求解器和参数控件，再依次接入 `uniform-accelerated`、`newton-second-law`、`circuit`、`gas-law-isothermal`、`double-slit-interference`、`photoelectric-threshold`；每章应先补充手算边界和求解验收，再扩展识别关键词与 OCR 图片。

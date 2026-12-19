@@ -21,12 +21,13 @@ const RIGHT_LINK = String.raw`(?:的|之)?\s{0,2}`;
 export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
   const nameSource = spec.names.source.replace(/^\^/, "").replace(/\$$/, "");
   const leftPattern = new RegExp(nameSource + "$");
+  const negativeSigns = /[-−－—–~～]+$/;
   // 名称在数值右侧时，它位于单位之后，因此先取出单位再匹配名称。
   const rightPattern = new RegExp("^\\s{0,3}[A-Za-z°º²./\\s一-龥]{1,8}?" + RIGHT_LINK + "(?:" + nameSource + ")(?![A-Za-z₀-₉])");
   for (const match of text.matchAll(new RegExp(NUMBER_PATTERN, "g"))) {
     const rawBefore = text.slice(0, match.index);
-    const negative = NEGATIVE.test(rawBefore);
-    const before = negative ? rawBefore.slice(0, -1) : rawBefore;
+    const negative = negativeSigns.test(rawBefore);
+    const before = negative ? rawBefore.replace(negativeSigns, "") : rawBefore;
     const after = text.slice(match.index + match[0].length);
     const namedLeft = leftPattern.test(leftContext(before));
     if (!namedLeft && !rightPattern.test(after)) continue;
@@ -55,6 +56,8 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   s: ['s', '秒'],
   'm/s': ['m/s', '米/秒', '米每秒'],
   'm/s²': ['m/s²', 'm/s2', '米/秒²', '米/秒2'],
+  'N/m': ['N/m', '牛/米'],
+  'N/C': ['N/C', '牛/库仑', 'V/m', '伏/米'],
   kg: ['kg', '千克', '公斤'],
   C: ['C', '库仑', '库'],
   T: ['T', '特', '特斯拉'],
@@ -70,9 +73,6 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   // OCR 常把“°”认成引号或字母 o。
   deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
 };
-
-/** 负号可能被 OCR 识别成减号、全角减号、破折号或波浪线。 */
-const NEGATIVE = /[-−－—–~～]$/;
 
 /** 返回紧跟着数值的单位对应的规范单位；没有单位或单位不符时返回 null。 */
 function matchUnit(after: string, canonical: string): string | null {
