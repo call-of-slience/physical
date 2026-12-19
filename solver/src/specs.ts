@@ -99,7 +99,7 @@ export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
     // 粒子不发生偏转，题目所求的偏转没有意义。
     // 电荷量、质量、电场强度与速度跨越很多个数量级（电子约 9.11×10⁻³¹ kg），控件步长只适合微调，同磁场题。
     'uniform-electric-field': [
-        { key: 'charge', label: '电荷量', unit: 'C', min: -1, max: 1, step: 1e-19, sign: 'nonzero' },
+        { key: 'charge', label: '电荷量', unit: 'C', min: -10, max: 10, step: 1e-19, sign: 'nonzero' },
         { key: 'mass', label: '质量', unit: 'kg', min: 1e-31, max: 100, step: 1e-31, sign: 'positive' },
         { key: 'electricFieldY', label: '电场强度', unit: 'N/C', min: -1e6, max: 1e6, step: 1, sign: 'nonzero' },
         { key: 'speed', label: '初速度', unit: 'm/s', min: 1e-3, max: 3e7, step: 1e-3, sign: 'positive' },

@@ -61,7 +61,7 @@ npm --prefix solver test         # 只跑测试
 | 折射 | `angle` | 0° ~ 89° | 可以为 0（垂直入射） |
 | 匀速 | `initialVelocity` | −50 ~ 50 m/s | 可以为负，也可以为 0 |
 | 匀速 | `duration` | 0.1 ~ 100 s | |
-| 电场 | `charge` | −1 ~ 1 C | 可为负，不能为 0 |
+| 电场 | `charge` | −10 ~ 10 C | 可为负，不能为 0 |
 | 电场 | `mass` | 1e-31 ~ 100 kg | 覆盖电子与质子 |
 | 电场 | `electricFieldY` | −1e6 ~ 1e6 N/C | 可为负，表示电场沿 y 轴负向；不能为 0 |
 | 电场 | `speed` | 1e-3 ~ 3e7 m/s | 上限低于光速，粒子沿 +x 入射 |
