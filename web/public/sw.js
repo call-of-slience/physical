@@ -1,4 +1,4 @@
-const CACHE = 'physical-mobile-shell-v9';
+const CACHE = 'physical-mobile-shell-v10';
 const CACHE_PREFIX = 'physical-mobile-shell-';
 const APP_SHELL = ['/', '/index.html', '/app.css', '/app.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg'];
 

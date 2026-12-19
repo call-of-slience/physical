@@ -43,6 +43,7 @@
         </form>
       </div>
       <button id="example" class="example">打开离线示例</button>
+      <button id="rod-example" class="example">试试轻杆分裂题</button>
     </section>
     <div class="feedback">
       <p id="status" role="status" hidden></p>
@@ -56,22 +57,36 @@
     <section id="review" class="card" hidden aria-labelledby="review-title">
       <h1 id="review-title" tabindex="-1">核对题目</h1>
       <form id="review-form" class="stack">
-        <label>题干<textarea id="review-statement" rows="4" required></textarea></label>
+        <img id="review-photo" hidden alt="上传的题图，可与条件对照">
+        <details id="review-text" open>
+          <summary>查看和修改识别原文</summary>
+          <label>题干<textarea id="review-statement" rows="4" required></textarea></label>
+          <button id="reparse" class="quiet" type="button" hidden>按修改后的题干重新识别</button>
+        </details>
         <div id="warnings" hidden></div>
         <div id="questions" hidden></div>
-        <div id="review-parameters" class="parameters"></div>
+        <details id="optional-values" open>
+          <summary>代入已知数值（可选）</summary>
+          <div id="review-parameters" class="parameters"></div>
+        </details>
         <div class="actions"><button class="primary" id="review-submit">确认并求解</button><button type="button" class="quiet" id="review-back">返回</button></div>
       </form>
     </section>
     <section id="result" hidden aria-labelledby="result-title">
       <div class="result-heading"><div><p id="result-topic" class="kicker"></p><h1 id="result-title" tabindex="-1">答案与场景</h1></div><button class="back-home quiet">解另一题</button></div>
-      <p id="result-statement"></p>
+      <details id="result-source" open>
+        <summary>查看题干</summary>
+        <p id="result-statement"></p>
+      </details>
       <div id="answers" class="answers"></div>
       <div class="result-grid">
         <section class="card scene">
           <h2>场景与曲线</h2>
+          <div id="views" role="group" aria-label="观察方向" hidden></div>
+          <p id="scene-caption" hidden></p>
           <div id="plot" role="img"></div>
           <ul id="legend" aria-label="曲线图例"></ul>
+          <p id="preview-note" hidden></p>
         </section>
         <section class="card">
           <h2>解题步骤</h2>
@@ -80,6 +95,7 @@
       </div>
       <form id="controls" class="card stack" hidden>
         <h2>调整参数</h2>
+        <p id="control-note" hidden></p>
         <div id="sliders" class="parameters"></div>
         <div class="actions"><button class="primary">应用参数</button><button id="restore" type="button">恢复原题</button></div>
       </form>
