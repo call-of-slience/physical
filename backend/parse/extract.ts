@@ -23,14 +23,13 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
   const leftPattern = new RegExp(nameSource + "$");
   const negativeSigns = /[-−－—–~～]+$/;
   // 名称在数值右侧时，它位于单位之后，因此先取出单位再匹配名称。
-  const rightPattern = new RegExp("^\\s{0,3}[A-Za-z°º²./\\s一-龥]{1,8}?" + RIGHT_LINK + "(?:" + nameSource + ")(?![A-Za-z₀-₉])");
+  const rightPattern = new RegExp("^\\s{0,3}" + RIGHT_LINK + "(?:" + nameSource + ")(?![A-Za-z₀-₉])");
   for (const match of text.matchAll(new RegExp(NUMBER_PATTERN, "g"))) {
     const rawBefore = text.slice(0, match.index);
     const negative = negativeSigns.test(rawBefore);
     const before = negative ? rawBefore.replace(negativeSigns, "") : rawBefore;
     const after = text.slice(match.index + match[0].length);
     const namedLeft = leftPattern.test(leftContext(before));
-    if (!namedLeft && !rightPattern.test(after)) continue;
     const value = parseNumber(match[0]);
     if (value === null) continue;
     if (spec.unitless) {
@@ -42,6 +41,10 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
     // 这样“m”不会误配“m/s”的前缀，而“20 m处”“20 m/s的”都能正确结束。
     const unit = matchUnit(after, spec.unit);
     if (!unit) continue;
+    const unitLength = UNIT_SPELLINGS[spec.unit].find((spelling) => after.replace(/^\s{0,3}/, "").replace(/\s*\/\s*/g, "/").replace(/(?<=[a-z])[y1](?=[a-z²2])/g, "/").startsWith(spelling))?.length;
+    const normalizedAfter = after.replace(/^\s{0,3}/, "").replace(/\s*\/\s*/g, "/").replace(/(?<=[a-z])[y1](?=[a-z²2])/g, "/");
+    const rightAfter = unitLength ? normalizedAfter.slice(unitLength).replace(/^\s{0,3}/, "") : after;
+    if (!namedLeft && !rightPattern.test(rightAfter)) continue;
     return { value: negative ? -value : value, unit };
   }
   return null;
@@ -56,6 +59,7 @@ const UNIT_SPELLINGS: Record<string, string[]> = {
   s: ['s', '秒'],
   'm/s': ['m/s', '米/秒', '米每秒'],
   'm/s²': ['m/s²', 'm/s2', '米/秒²', '米/秒2'],
+  'rad/s': ['rad/s', '弧度/秒', '弧度每秒'],
   'N/m': ['N/m', '牛/米'],
   'N/C': ['N/C', '牛/库仑', 'V/m', '伏/米'],
   kg: ['kg', '千克', '公斤'],

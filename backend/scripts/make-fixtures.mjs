@@ -16,6 +16,11 @@ export const UNIFORM_ELECTRIC_FIELD = [
   '射入沿+y方向的匀强电场，电荷量q=-3 C，电场强度Ey=-2 N/C，',
   '运动时间t=3 s，忽略重力，求竖直偏移和竖直加速度。',
 ];
+export const EM_COMBINED_FIELD = [
+  '6. 带电粒子质量m=2 kg，电荷量q=-3 C，速率v=4 m/s',
+  '沿+x方向射入沿+y方向的匀强电场Ey=-2 N/C和沿+z方向',
+  '的匀强磁场Bz=1 T，运动时间t=3 s，忽略重力，求末位置和末速率。',
+];
 
 function escapeXml(text) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -49,6 +54,7 @@ await page([REFRACTION]).png().toFile(join(out, 'refraction.png'));
 await page([PROJECTILE, MAGNETIC, REFRACTION]).png().toFile(join(out, 'three-problems.png'));
 await page([UNIFORM_ACCELERATED]).png().toFile(join(out, 'uniform-accelerated.png'));
 await page([UNIFORM_ELECTRIC_FIELD]).png().toFile(join(out, 'uniform-electric-field.png'));
+await page([EM_COMBINED_FIELD]).png().toFile(join(out, 'em-combined-field.png'));
 const photo = await photoLike(page([PROJECTILE, MAGNETIC], { font: 'Microsoft YaHei', size: 44 }));
 await sharp(photo).toFile(join(out, 'photo-two-problems.jpg'));
 const empty = await photoLike(page([['']], { font: 'Microsoft YaHei' }));

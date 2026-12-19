@@ -405,3 +405,141 @@ test('请求失败：超过大小上限的请求体', async () => {
   assert.equal(response.status, 413);
   assert.equal((await json(response) as { error: { code: string } }).error.code, 'PAYLOAD_TOO_LARGE');
 });
+
+test('第三批题型：匀速圆周运动提取参数并保留缺失量', async () => {
+  const response = await postJson({
+    text: '物体做匀速圆周运动，半径R=2 m，角速度ω=3 rad/s，质量m=4 kg，求线速度、周期和向心力。',
+  });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'uniform-circular-motion');
+  assert.deepEqual(result.drafts[0].parameters, {
+    radius: { value: 2, unit: 'm' },
+    angularVelocity: { value: 3, unit: 'rad/s' },
+    mass: { value: 4, unit: 'kg' },
+  });
+  assert.deepEqual(result.drafts[0].warnings, []);
+
+  const missing = await postJson({
+    text: '物体做匀速圆周运动，半径R=2 m，质量m=4 kg，求线速度和周期。',
+  });
+  const missingResult = await json(missing);
+  assert.ok(missingResult.ok);
+  assert.equal(missingResult.drafts[0].topic, 'uniform-circular-motion');
+  assert.equal('angularVelocity' in missingResult.drafts[0].parameters, false);
+  assert.deepEqual(missingResult.drafts[0].warnings, ['未识别到角速度，请补充。']);
+});
+
+test('第三批题型：完全弹性碰撞保留速度符号和碰撞关系', async () => {
+  const response = await postJson({
+    text: '物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+  });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'collision-elastic');
+  assert.deepEqual(result.drafts[0].parameters, {
+    m1: { value: 2, unit: 'kg' },
+    m2: { value: 1, unit: 'kg' },
+    v1: { value: 4, unit: 'm/s' },
+    v2: { value: -1, unit: 'm/s' },
+  });
+});
+
+test('第三批题型：共点力和电磁复合场提取带符号参数', async () => {
+  const force = await postJson({
+    text: '两分力共点，分力1 F1=3 N沿+x方向，分力2 F2=-4 N与分力1夹角θ=90°，求合力大小。',
+  });
+  const forceResult = await json(force);
+  assert.ok(forceResult.ok);
+  assert.equal(forceResult.drafts[0].topic, 'force-composition');
+  assert.deepEqual(forceResult.drafts[0].parameters, {
+    f1: { value: 3, unit: 'N' },
+    f2: { value: -4, unit: 'N' },
+    angleDeg: { value: 90, unit: 'deg' },
+  });
+
+  const em = await postJson({
+    text: '带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末位置和末速率。',
+  });
+  const emResult = await json(em);
+  assert.ok(emResult.ok);
+  assert.equal(emResult.drafts[0].topic, 'em-combined-field');
+  assert.deepEqual(emResult.drafts[0].parameters, {
+    charge: { value: -3, unit: 'C' },
+    mass: { value: 2, unit: 'kg' },
+    electricFieldY: { value: -2, unit: 'N/C' },
+    magneticFieldZ: { value: 1, unit: 'T' },
+    speed: { value: 4, unit: 'm/s' },
+    duration: { value: 3, unit: 's' },
+  });
+});
+
+test('第三批题型：缺少参数逐项警告且不编造数值', async () => {
+  const force = await postJson({ text: '两共点分力F1=3 N和分力2夹角为60°，求合力大小。' });
+  const forceResult = await json(force);
+  assert.ok(forceResult.ok);
+  assert.equal(forceResult.drafts[0].topic, 'force-composition');
+  assert.equal('f2' in forceResult.drafts[0].parameters, false);
+  assert.deepEqual(forceResult.drafts[0].warnings, ['未识别到分力2，请补充。']);
+
+  const em = await postJson({
+    text: '带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，忽略重力，求末位置。',
+  });
+  const emResult = await json(em);
+  assert.ok(emResult.ok);
+  assert.equal(emResult.drafts[0].topic, 'em-combined-field');
+  assert.equal('duration' in emResult.drafts[0].parameters, false);
+  assert.deepEqual(emResult.drafts[0].warnings, ['未识别到运动时长，请补充。']);
+});
+
+test('第三批题型：范围之外和相近题型不误判', async () => {
+  const cases = [
+    ['物体做匀变速圆周运动，半径R=2 m，角速度ω=3 rad/s，质量m=4 kg，求向心力。', 'unknown'],
+    ['物体1和物体2在二维平面上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'unknown'],
+    ['物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，碰前速度v1=-1 m/s，碰前速度v2=4 m/s，求碰后速度。', 'unknown'],
+    ['两分力共点，夹角θ=181°，求合力大小。', 'unknown'],
+    ['带电粒子沿+x方向射入匀强电场，质量m=2 kg，电荷量q=-3 C，沿+y方向的电场Ey=-2 N/C，忽略重力，求偏移。', 'uniform-electric-field'],
+  ] as const;
+  for (const [text, topic] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+  }
+});
+
+test('第三批题型：多题拆分和题目数量上限', async () => {
+  const statements = [
+    '物体做匀速圆周运动，半径R=2 m，角速度ω=3 rad/s，质量m=4 kg，求线速度。',
+    '物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。',
+    '两共点分力，分力1 F1=3 N，分力2 F2=4 N，夹角θ=60°，求合力大小。',
+    '带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末速率。',
+  ];
+  const text = Array.from({ length: 21 }, (_, index) => `${index + 1}. ${statements[index % statements.length]}`).join('\n');
+  const result = await json(await postJson({ text }));
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 20);
+  assert.deepEqual(result.drafts.slice(0, 4).map((draft) => draft.topic), [
+    'uniform-circular-motion',
+    'collision-elastic',
+    'force-composition',
+    'em-combined-field',
+  ]);
+});
+
+test('照片识别：真实电磁复合场题保留带符号参数', async () => {
+  const response = await postPhoto('em-combined-field.png');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 1);
+  assert.equal(result.drafts[0].topic, 'em-combined-field');
+  assert.equal(result.drafts[0].source, 'photo');
+  assert.deepEqual(result.drafts[0].parameters, {
+    charge: { value: -3, unit: 'C' },
+    mass: { value: 2, unit: 'kg' },
+    electricFieldY: { value: -2, unit: 'N/C' },
+    magneticFieldZ: { value: 1, unit: 'T' },
+    speed: { value: 4, unit: 'm/s' },
+    duration: { value: 3, unit: 's' },
+  });
+});

@@ -34,6 +34,20 @@ function hasNonzeroInitialVelocity(text: string): boolean {
   return /(?:初速度|初速)\s*(?:不为零|不等于零|非零)/.test(text);
 }
 
+function forceAngleOutsideRange(text: string): boolean {
+  const match = /(?:夹角|角度|theta|θ)\s*[=为是约取:：]?\s*(-?\d+(?:\.\d+)?)\s*[°度]?/i.exec(text);
+  if (!match) return false;
+  const angle = Number(match[1]);
+  return !Number.isFinite(angle) || angle < 0 || angle > 180;
+}
+
+function collisionVelocitiesInWrongOrder(text: string): boolean {
+  const v1 = /(?:物体[一1]|v₁|v1).{0,12}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?\d+(?:\.\d+)?)/.exec(text);
+  const v2 = /(?:物体[二2]|v₂|v2).{0,12}?(?:速度|速率)?\s*[=为是约取:：]\s*(-?\d+(?:\.\d+)?)/.exec(text);
+  if (v1 && v2) return Number(v1[1]) <= Number(v2[1]);
+  return /(?:v1|v₁)\s*[<≤≤].{0,8}(?:v2|v₂)/u.test(text);
+}
+
 export const TOPICS: TopicSpec[] = [
   {
     topic: 'horizontal-projectile',
@@ -66,8 +80,8 @@ export const TOPICS: TopicSpec[] = [
   {
     topic: 'uniform-accelerated',
     keywords: [[/匀变速/, 3], [/初速度/, 2], [/加速度/, 2], [/末速度|位移/, 1]],
-    supported: (text) => /匀变速/.test(text)
-      || (/初速度|初速|v₀|v0/.test(text) && /加速度|a\s*[=为]/.test(text) && /时长|时间|运动/.test(text)),
+    supported: (text) => (/匀变速/.test(text) && !/圆周/.test(text))
+      || (/初速度|初速|v₀|v0/.test(text) && /加速度|a\s*[=为]/.test(text) && /时长|时间|运动/.test(text) && !/圆周/.test(text)),
     params: [
       { key: 'initialVelocity', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|v₀|v0)$/ },
       { key: 'acceleration', unit: 'm/s²', label: '加速度', names: /^(?:加速度|a)$/ },
@@ -184,6 +198,62 @@ export const TOPICS: TopicSpec[] = [
     params: [
       { key: 'angle', unit: 'deg', label: '斜面倾角', names: /^(?:斜面倾角|倾角|θ|角度)$/ },
       { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'uniform-circular-motion',
+    keywords: [[/匀速圆周运动|匀速圆周/, 3], [/圆周/, 2], [/角速度|半径|向心力/, 1]],
+    supported: (text) => /匀速圆周运动|匀速圆周/.test(text)
+      && !/匀变速/.test(text),
+    params: [
+      { key: 'radius', unit: 'm', label: '半径', names: /^(?:半径|R|r)$/ },
+      { key: 'angularVelocity', unit: 'rad/s', label: '角速度', names: /^(?:角速度|ω|ω0|w)$/i },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+    ],
+  },
+  {
+    topic: 'collision-elastic',
+    keywords: [[/完全弹性碰撞|弹性碰撞/, 3], [/一维/, 2], [/碰撞前|碰撞后|碰撞/, 1]],
+    supported: (text) => /完全弹性碰撞|弹性碰撞/.test(text)
+      && /一维|同一轴/.test(text)
+      && /物体[一1].{0,12}左侧|左侧.{0,12}物体[一1]/.test(text)
+      && !collisionVelocitiesInWrongOrder(text),
+    params: [
+      { key: 'm1', unit: 'kg', label: '物体1质量', names: /^(?:物体1质量|物体一质量|m₁|m1)$/ },
+      { key: 'm2', unit: 'kg', label: '物体2质量', names: /^(?:物体2质量|物体二质量|m₂|m2)$/ },
+      { key: 'v1', unit: 'm/s', label: '物体1碰前速度', names: /^(?:物体1碰前速度|物体一碰前速度|碰前速度v1|v₁|v1)$/ },
+      { key: 'v2', unit: 'm/s', label: '物体2碰前速度', names: /^(?:物体2碰前速度|物体二碰前速度|碰前速度v2|v₂|v2)$/ },
+    ],
+  },
+  {
+    topic: 'force-composition',
+    keywords: [[/共点力|共点分力|两分力共点|两共点分力|力的合成|合力/, 3], [/分力/, 2], [/夹角/, 1]],
+    supported: (text) => /共点力|共点分力|两分力共点|两共点分力|力的合成/.test(text)
+      && /分力/.test(text)
+      && /夹角|夹角为|夹角θ|θ/.test(text)
+      && !forceAngleOutsideRange(text),
+    params: [
+      { key: 'f1', unit: 'N', label: '分力1', names: /^(?:分力1|分力一|F₁|F1|力1)$/ },
+      { key: 'f2', unit: 'N', label: '分力2', names: /^(?:分力2|分力二|F₂|F2|力2)$/ },
+      { key: 'angleDeg', unit: 'deg', label: '两分力夹角', names: /^(?:夹角|夹角θ|两分力夹角|theta|θ)$/ },
+    ],
+  },
+  {
+    topic: 'em-combined-field',
+    keywords: [[/复合场|电磁复合场|磁场/, 3], [/沿\+?x方向|沿\+?y方向|沿\+?z方向/, 2], [/带电粒子|忽略重力/, 1]],
+    supported: (text) => /复合场|电磁复合场|磁场/.test(text)
+      && /粒子|带电/.test(text)
+      && /沿\+?x方向/.test(text)
+      && /沿\+?y方向/.test(text)
+      && /沿\+?z方向/.test(text)
+      && /忽略重力/.test(text),
+    params: [
+      { key: 'charge', unit: 'C', label: '电荷量', names: /^(?:电荷量|电荷|电量|q)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'electricFieldY', unit: 'N/C', label: '沿y轴的电场强度', names: /^(?:沿y轴电场强度|y方向电场强度|电场强度|场强|E_y|Ey|E)$/i },
+      { key: 'magneticFieldZ', unit: 'T', label: '沿z轴的磁感应强度', names: /^(?:沿z轴磁感应强度|z方向磁感应强度|磁感应强度|B_z|Bz|B)$/i },
+      { key: 'speed', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|速率|速度|v₀|v0|v)$/ },
       { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
     ],
   },
