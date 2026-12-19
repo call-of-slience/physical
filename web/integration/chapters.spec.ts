@@ -12,6 +12,10 @@ const cases = [
   ['带电粒子质量m=2 kg，以初速度v0=4 m/s沿+x方向射入沿+y方向的匀强电场，电荷量q=-3 C，电场强度Ey=-2 N/C，运动时间t=3 s，忽略重力，求竖直偏移和竖直加速度。', '偏移', '13.5 m'],
   ['水平无阻尼弹簧振子质量m=1 kg，弹簧劲度系数k=4 N/m，振幅A=0.2 m，从正最大位移处静止释放，求周期。', '周期', '3.14 s'],
   ['物体在倾角θ=30°的光滑斜面上由静止沿斜面下滑，取重力加速度g=10 m/s²，运动时间t=2 s，求沿斜面加速度和位移。', '位移', '10 m'],
+  ['物体做匀速圆周运动，半径R=2 m，角速度ω=3 rad/s，质量m=4 kg，求线速度、周期和向心力。', '向心力', '72 N'],
+  ['物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', '物体 1 碰后速度', '0.67 m/s'],
+  ['两分力共点，分力1 F1=3 N沿+x方向，分力2 F2=4 N与分力1夹角θ=90°，求合力大小。', '合力', '5 N'],
+  ['带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末位置和末速率。', '末位置 x', '-9.91 m'],
 ];
 
 async function confirmProblem(page: Page) {
@@ -26,7 +30,7 @@ for (const [statement, answer, value] of cases) {
     await page.getByRole('button', { name: '识别文字题目' }).click();
     await page.getByRole('button', { name: '选择这题' }).click();
     await confirmProblem(page);
-    const quantity = page.locator('#answers article').filter({ hasText: answer }).locator('strong');
+    const quantity = page.locator('#answers article').filter({ has: page.getByText(answer, { exact: true }) }).locator('strong');
     await expect(quantity).toHaveText(value);
     await expect(page.locator('#plot [data-series]').first()).toBeVisible();
   });
@@ -72,4 +76,23 @@ test('匀强电场题图识别保留负号，反转电场后可恢复原题', as
   await expect(offset).toHaveText('-13.5 m');
   await page.getByRole('button', { name: '恢复原题' }).click();
   await expect(offset).toHaveText('13.5 m');
+});
+
+test('电磁复合场从题图到轨迹并可恢复原参数', async ({ page }) => {
+  await page.goto('/');
+  const image = fileURLToPath(new URL('../../backend/fixtures/em-combined-field.png', import.meta.url));
+  await page.locator('#camera').setInputFiles(image);
+  await page.getByRole('button', { name: '选择这题' }).click();
+  await expect(page.locator('[data-param="electricFieldY"]')).toHaveValue('-2');
+  await expect(page.locator('[data-param="magneticFieldZ"]')).toHaveValue('1');
+  await confirmProblem(page);
+  const x = page.locator('#answers article').filter({ hasText: '末位置 x' }).locator('strong');
+  await expect(x).toHaveText('-9.91 m');
+  await page.getByRole('button', { name: /求末位置/ }).click();
+  await expect(page.locator('#plot [data-series].active')).toHaveCount(1);
+  await page.locator('[data-control="duration"]').fill('1');
+  await page.getByRole('button', { name: '应用参数' }).click();
+  await expect(x).toHaveText('1.99 m');
+  await page.getByRole('button', { name: '恢复原题' }).click();
+  await expect(x).toHaveText('-9.91 m');
 });

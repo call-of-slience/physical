@@ -419,6 +419,12 @@ describe('电磁复合场：F = qE + qv×B', () => {
             const inside = solve(-chargeFor(76), 0.02, -2, 1, 4, 3);
             const outside = solve(-chargeFor(76.4), 0.02, -2, 1, 4, 3);
             expect(inside.ok).toBe(true);
+            if (inside.ok) {
+                const points = inside.solution.scene.series[0]!.points;
+                expect(points.length).toBeLessThanOrEqual(4096);
+                expect(points[0]?.t).toBe(0);
+                expect(points.at(-1)?.t).toBe(3);
+            }
             expect(outside).toMatchObject({ ok: false, error: { code: 'UNSOLVABLE' } });
         });
 

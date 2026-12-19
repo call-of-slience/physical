@@ -27,6 +27,7 @@ const STEPS_PER_SQRT_PERIOD = 150;
  * 超过上限的组合在调用 core 之前就返回 UNSOLVABLE，不返回低精度的末位置或末速率。
  */
 const MAX_SAMPLE_COUNT = 100000;
+const MAX_SCENE_POINTS = 4096;
 
 /**
  * 沿 x 方向附加的微小电场，取电场力量级的这一比例。
@@ -204,7 +205,12 @@ function buildProblem(
 
 /** 场景：粒子在 x-y 平面内的轨迹，横纵坐标单位相同 */
 function buildScene(result: SimulationResult): SceneData {
-    const points = result.trajectories[0]?.map(point => ({ x: normalizeZero(point.position.x), y: normalizeZero(point.position.y), t: point.t })) ?? [];
+    const trajectory = result.trajectories[0] ?? [];
+    const lastIndex = trajectory.length - 1;
+    const stride = Math.max(1, Math.ceil(lastIndex / (MAX_SCENE_POINTS - 1)));
+    const points = trajectory
+        .filter((_, index) => index % stride === 0 || index === lastIndex)
+        .map(point => ({ x: normalizeZero(point.position.x), y: normalizeZero(point.position.y), t: point.t }));
     return {
         xLabel: 'x',
         yLabel: 'y',

@@ -330,6 +330,10 @@ function renderPlot(solution: SolvedProblem) {
     return `<line x1="${x}" y1="${padding.top}" x2="${x}" y2="${height - padding.bottom}" class="grid"/><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" class="grid"/><text x="${x}" y="${height - padding.bottom + 23}" text-anchor="middle" class="axis tick">${xTick}</text><text x="${padding.left - 9}" y="${y}" text-anchor="end" dominant-baseline="middle" class="axis tick">${yTick}</text>`;
   }).join('');
   const lines = solution.scene.series.map(series => {
+    if (series.points.length === 1) {
+      const point = series.points[0];
+      return `<circle data-series="${series.id}" cx="${sx(point.x)}" cy="${sy(point.y)}" r="3" class="series ${series.kind}"/>`;
+    }
     const d = series.points.map((p, i) => `${i ? 'L' : 'M'} ${sx(p.x)} ${sy(p.y)}`).join(' ');
     return `<path data-series="${series.id}" d="${d}" class="series ${series.kind}"/>`;
   }).join('');
@@ -343,7 +347,7 @@ function renderPlot(solution: SolvedProblem) {
 }
 
 function highlightSeries(ids: string[], selectedStep?: number) {
-  document.querySelectorAll<SVGPathElement>('[data-series]').forEach(path => path.classList.toggle('active', ids.includes(path.dataset.series ?? '')));
+  document.querySelectorAll<SVGElement>('[data-series]').forEach(series => series.classList.toggle('active', ids.includes(series.dataset.series ?? '')));
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => {
     button.setAttribute('aria-pressed', String(ids.includes(button.dataset.legend ?? '')));
   });
