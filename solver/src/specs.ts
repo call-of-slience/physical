@@ -1,8 +1,17 @@
-/** 三个题型的参数规格：单位、有效取值范围与控件范围 */
+/** 题型参数规格：单位、有效取值范围与控件范围 */
 
 import type { ProblemDraft, Quantity, SolveResult, SolvedProblem } from '../../shared/contracts.ts';
 
-export type ThreeTopic = 'horizontal-projectile' | 'uniform-magnetic-field' | 'plane-refraction';
+export type SupportedTopic =
+    | 'horizontal-projectile'
+    | 'uniform-magnetic-field'
+    | 'plane-refraction'
+    | 'uniform-accelerated'
+    | 'newton-second-law'
+    | 'circuit'
+    | 'gas-law-isothermal'
+    | 'double-slit-interference'
+    | 'photoelectric-threshold';
 
 export interface ParameterSpec {
     readonly key: string;
@@ -20,7 +29,7 @@ export interface ParameterSpec {
      * nonnegative: 必须 ≥ 0（允许为 0，例如垂直入射时的入射角）
      * nonzero:     允许正负，但不能为 0（符号表示方向）
      */
-    readonly sign: 'positive' | 'nonnegative' | 'nonzero';
+    readonly sign: 'positive' | 'nonnegative' | 'nonzero' | 'signed';
 }
 
 /**
@@ -32,7 +41,7 @@ export interface ParameterSpec {
  * 磁场题的质量、电荷量、速度跨越很多个数量级（电子约 9.11×10⁻³¹ kg），
  * 线性步长只用于微调；界面若要做大幅调节，宜配合数量级选择或直接输入数值。
  */
-export const TOPIC_SPECS: Record<ThreeTopic, readonly ParameterSpec[]> = {
+export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
     'horizontal-projectile': [
         { key: 'height', label: '高度', unit: 'm', min: 0.1, max: 100, step: 0.1, sign: 'positive' },
         { key: 'speed', label: '初速度', unit: 'm/s', min: 0.1, max: 50, step: 0.1, sign: 'positive' },
@@ -49,16 +58,44 @@ export const TOPIC_SPECS: Record<ThreeTopic, readonly ParameterSpec[]> = {
         { key: 'n2', label: '介质 2 折射率', unit: '', min: 1, max: 3, step: 0.01, sign: 'positive' },
         // 上限 89°：90° 是沿界面传播的掠射，physics-core 也只接受 89° 及以下
         { key: 'angle', label: '入射角', unit: '°', min: 0, max: 89, step: 1, sign: 'nonnegative' }
+    ],
+    'uniform-accelerated': [
+        { key: 'initialVelocity', label: '初速度', unit: 'm/s', min: -100, max: 100, step: 0.1, sign: 'signed' },
+        { key: 'acceleration', label: '加速度', unit: 'm/s²', min: -30, max: 30, step: 0.1, sign: 'signed' },
+        { key: 'duration', label: '运动时长', unit: 's', min: 0.1, max: 100, step: 0.1, sign: 'positive' }
+    ],
+    'newton-second-law': [
+        { key: 'force', label: '合外力', unit: 'N', min: -100, max: 100, step: 0.1, sign: 'signed' },
+        { key: 'mass', label: '质量', unit: 'kg', min: 0.01, max: 1000, step: 0.01, sign: 'positive' },
+        { key: 'duration', label: '运动时长', unit: 's', min: 0.1, max: 100, step: 0.1, sign: 'positive' }
+    ],
+    circuit: [
+        { key: 'emf', label: '电动势', unit: 'V', min: 0.1, max: 50, step: 0.1, sign: 'positive' },
+        { key: 'internalResistance', label: '内阻', unit: 'Ω', min: 0, max: 10, step: 0.1, sign: 'nonnegative' },
+        { key: 'resistance', label: '外电阻', unit: 'Ω', min: 0.1, max: 1e5, step: 0.1, sign: 'positive' }
+    ],
+    'gas-law-isothermal': [
+        { key: 'moles', label: '物质的量', unit: 'mol', min: 0.01, max: 100, step: 0.01, sign: 'positive' },
+        { key: 'initialPressure', label: '初始压强', unit: 'Pa', min: 1, max: 500000, step: 100, sign: 'positive' },
+        { key: 'initialVolume', label: '初始体积', unit: 'm³', min: 1e-6, max: 10, step: 1e-6, sign: 'positive' }
+    ],
+    'double-slit-interference': [
+        { key: 'wavelengthNm', label: '光波长', unit: 'nm', min: 380, max: 780, step: 1, sign: 'positive' },
+        { key: 'slitSeparationMm', label: '缝距', unit: 'mm', min: 0.05, max: 5, step: 0.01, sign: 'positive' },
+        { key: 'screenDistanceM', label: '缝屏距离', unit: 'm', min: 0.1, max: 10, step: 0.1, sign: 'positive' }
+    ],
+    'photoelectric-threshold': [
+        { key: 'workFunction', label: '逸出功', unit: 'eV', min: 1, max: 7, step: 0.01, sign: 'positive' }
     ]
 };
 
 /** 取某题型的参数规格；按 key 查找 */
-export function specOf(topic: ThreeTopic, key: string): ParameterSpec | undefined {
+export function specOf(topic: SupportedTopic, key: string): ParameterSpec | undefined {
     return TOPIC_SPECS[topic].find(spec => spec.key === key);
 }
 
 /** 生成调参控件 */
-export function makeControls(topic: ThreeTopic): SolvedProblem['controls'] {
+export function makeControls(topic: SupportedTopic): SolvedProblem['controls'] {
     return TOPIC_SPECS[topic].map(spec => ({ key: spec.key, label: spec.label, min: spec.min, max: spec.max, step: spec.step }));
 }
 
@@ -82,7 +119,7 @@ type ParameterFailure = Extract<SolveResult, { ok: false }>;
  * 按规格校验草稿中的一个参数：必须存在、是有限数、满足符号约束、落在有效范围内。
  * 有效范围与调参控件的范围是同一来源，因此控件能调到的值都可以求解。
  */
-export function validateParameter(draft: ProblemDraft, topic: ThreeTopic, key: string): ParameterValue | ParameterFailure {
+export function validateParameter(draft: ProblemDraft, topic: SupportedTopic, key: string): ParameterValue | ParameterFailure {
     const spec = specOf(topic, key);
     // 规格缺失属于求解器自身的错误，而不是输入错误
     if (spec === undefined) return fail('CORE_INCONSISTENT', `题型缺少参数 "${key}" 的规格`);

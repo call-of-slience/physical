@@ -3,6 +3,12 @@ import { fail } from './specs.ts';
 import { solveMagneticField } from './topics/magnetic-field.ts';
 import { solveProjectile } from './topics/projectile.ts';
 import { solveRefraction } from './topics/refraction.ts';
+import { solveUniformAccelerated } from './topics/uniform-accelerated.ts';
+import { solveNewtonSecondLaw } from './topics/newton-second-law.ts';
+import { solveCircuit } from './topics/circuit.ts';
+import { solveGasLaw } from './topics/gas-law.ts';
+import { solveInterference } from './topics/interference.ts';
+import { solvePhotoelectric } from './topics/photoelectric.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -27,6 +33,18 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
             return solveMagneticField(draft);
         case 'plane-refraction':
             return solveRefraction(draft);
+        case 'uniform-accelerated':
+            return solveUniformAccelerated(draft);
+        case 'newton-second-law':
+            return solveNewtonSecondLaw(draft);
+        case 'circuit':
+            return solveCircuit(draft);
+        case 'gas-law-isothermal':
+            return solveGasLaw(draft);
+        case 'double-slit-interference':
+            return solveInterference(draft);
+        case 'photoelectric-threshold':
+            return solvePhotoelectric(draft);
         case 'unknown':
             return fail('UNKNOWN_TOPIC', '未能识别题型，无法求解');
         default:

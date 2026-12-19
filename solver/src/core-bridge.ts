@@ -2,7 +2,16 @@ import { PhysicsError, solveProblem as coreSolveProblem } from 'physics-core';
 import type { PhysicsProblem, SimulationResult } from 'physics-core';
 import type { SolveResult } from '../../shared/contracts.ts';
 
-export type Topic = 'horizontal-projectile' | 'uniform-magnetic-field' | 'plane-refraction';
+export type Topic =
+    | 'horizontal-projectile'
+    | 'uniform-magnetic-field'
+    | 'plane-refraction'
+    | 'uniform-accelerated'
+    | 'newton-second-law'
+    | 'circuit'
+    | 'gas-law-isothermal'
+    | 'double-slit-interference'
+    | 'photoelectric-threshold';
 
 /**
  * 调用 physics-core 的求解入口。
