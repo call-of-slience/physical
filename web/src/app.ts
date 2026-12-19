@@ -287,8 +287,13 @@ function renderSteps(solution: SolvedProblem) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'step';
+    button.setAttribute('aria-pressed', 'false');
     button.innerHTML = `<span class="step-index">${index + 1}</span><span><strong>${escapeHtml(step.title)}</strong><span>${escapeHtml(step.explanation)}</span>${step.formula ? `<code>${escapeHtml(step.formula)}</code>` : ''}</span>`;
-    button.addEventListener('click', () => highlightSeries(step.seriesIds));
+    button.addEventListener('click', () => {
+      highlightSeries(step.seriesIds);
+      button.classList.add('active');
+      button.setAttribute('aria-pressed', 'true');
+    });
     wrap.append(button);
   });
 }
@@ -298,7 +303,7 @@ function renderPlot(solution: SolvedProblem) {
   plot.innerHTML = '';
   const width = 680;
   const height = 320;
-  const padding = { left: 48, right: 18, top: 18, bottom: 42 };
+  const padding = { left: 58, right: 24, top: 42, bottom: 56 };
   const xs = solution.scene.series.flatMap(s => s.points.map(p => p.x));
   const ys = solution.scene.series.flatMap(s => s.points.map(p => p.y));
   const minX = Math.min(0, ...xs);
@@ -310,7 +315,9 @@ function renderPlot(solution: SolvedProblem) {
   const grid = [0, .25, .5, .75, 1].map(v => {
     const x = padding.left + v * (width - padding.left - padding.right);
     const y = height - padding.bottom - v * (height - padding.top - padding.bottom);
-    return `<line x1="${x}" y1="${padding.top}" x2="${x}" y2="${height - padding.bottom}" class="grid"/><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" class="grid"/>`;
+    const xTick = formatNumber(minX + v * (maxX - minX));
+    const yTick = formatNumber(minY + v * (maxY - minY));
+    return `<line x1="${x}" y1="${padding.top}" x2="${x}" y2="${height - padding.bottom}" class="grid"/><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" class="grid"/><text x="${x}" y="${height - padding.bottom + 23}" text-anchor="middle" class="axis tick">${xTick}</text><text x="${padding.left - 9}" y="${y}" text-anchor="end" dominant-baseline="middle" class="axis tick">${yTick}</text>`;
   }).join('');
   const lines = solution.scene.series.map(series => {
     const d = series.points.map((p, i) => `${i ? 'L' : 'M'} ${sx(p.x)} ${sy(p.y)}`).join(' ');
@@ -320,14 +327,20 @@ function renderPlot(solution: SolvedProblem) {
   const yUnit = solution.scene.yUnit ?? solution.scene.unit;
   const xAxis = xUnit ? `${solution.scene.xLabel}（${xUnit}）` : solution.scene.xLabel;
   const yAxis = yUnit ? `${solution.scene.yLabel}（${yUnit}）` : solution.scene.yLabel;
-  plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(xAxis)}与${escapeHtml(yAxis)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" class="axis">${escapeHtml(xAxis)}</text><text x="12" y="20" class="axis">${escapeHtml(yAxis)}</text></svg>`;
-  $('legend').innerHTML = solution.scene.series.map(series => `<li><button type="button" data-legend="${series.id}"><span class="swatch ${series.kind}"></span>${escapeHtml(series.label)}</button></li>`).join('');
+  plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(xAxis)}与${escapeHtml(yAxis)}图"><g>${grid}${lines}</g><text x="${width / 2}" y="${height - 8}" text-anchor="middle" class="axis">${escapeHtml(xAxis)}</text><text x="${padding.left}" y="24" class="axis">${escapeHtml(yAxis)}</text></svg>`;
+  $('legend').innerHTML = solution.scene.series.map(series => `<li><button type="button" aria-pressed="false" data-legend="${series.id}"><span class="swatch ${series.kind}"></span>${escapeHtml(series.label)}</button></li>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => button.addEventListener('click', () => highlightSeries([button.dataset.legend ?? ''])));
 }
 
 function highlightSeries(ids: string[]) {
   document.querySelectorAll<SVGPathElement>('[data-series]').forEach(path => path.classList.toggle('active', ids.includes(path.dataset.series ?? '')));
-  document.querySelectorAll<HTMLButtonElement>('.step').forEach((button, index) => button.classList.remove('active'));
+  document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => {
+    button.setAttribute('aria-pressed', String(ids.includes(button.dataset.legend ?? '')));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.step').forEach(button => {
+    button.classList.remove('active');
+    button.setAttribute('aria-pressed', 'false');
+  });
   const activeIndex = current?.steps.findIndex(step => step.seriesIds.some(id => ids.includes(id))) ?? -1;
   document.querySelectorAll<HTMLButtonElement>('.step')[activeIndex]?.classList.add('active');
 }
@@ -406,30 +419,51 @@ function formatNumber(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-drawHero();
+const heroCanvas = $<HTMLCanvasElement>('hero-plot');
+new ResizeObserver(() => drawHero(heroCanvas)).observe(heroCanvas);
 
-function drawHero() {
-  const canvas = $<HTMLCanvasElement>('hero-plot');
+function drawHero(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
   ctx.scale(dpr, dpr);
-  ctx.strokeStyle = '#a6c7bd';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(rect.width * .12, rect.height * .78);
-  ctx.lineTo(rect.width * .88, rect.height * .78);
-  ctx.stroke();
-  ctx.strokeStyle = '#f4b860';
-  ctx.beginPath();
-  for (let i = 0; i <= 80; i++) {
-    const t = i / 80;
-    const x = rect.width * (.12 + .75 * t);
-    const y = rect.height * (.25 + .53 * t * t);
-    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  const points = projectileExample.scene.series.find(series => series.id === 'trajectory')!.points;
+  const edge = { left: 28, right: width - 41, top: 23, bottom: height - 24 };
+  const toX = (x: number) => edge.left + x / 20 * (edge.right - edge.left);
+  const toY = (y: number) => edge.bottom - y / 20 * (edge.bottom - edge.top);
+  ctx.strokeStyle = '#46597c';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#dce6f8';
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'center';
+  for (const value of [0, 5, 10, 15, 20]) {
+    const x = toX(value);
+    const y = toY(value);
+    ctx.beginPath();
+    ctx.moveTo(x, edge.top);
+    ctx.lineTo(x, edge.bottom);
+    ctx.moveTo(edge.left, y);
+    ctx.lineTo(edge.right, y);
+    ctx.stroke();
+    ctx.fillText(String(value), x, edge.bottom + 15);
+    if (value > 0) ctx.fillText(String(value), edge.left - 13, y + 4);
   }
+  ctx.fillText('x/m', edge.right + 23, edge.bottom + 15);
+  ctx.fillText('y/m', edge.left - 10, edge.top - 11);
+  ctx.strokeStyle = '#ffb35d';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(toX(points[0].x), toY(points[0].y));
+  for (const point of points.slice(1)) ctx.lineTo(toX(point.x), toY(point.y));
   ctx.stroke();
+  ctx.fillStyle = '#ffb35d';
+  for (const point of points.filter((_, index) => index % 5 === 0)) {
+    ctx.beginPath();
+    ctx.arc(toX(point.x), toY(point.y), 3.4, 0, 2 * Math.PI);
+    ctx.fill();
+  }
 }
