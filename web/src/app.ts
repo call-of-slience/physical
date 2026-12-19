@@ -129,9 +129,10 @@ function openReview(draft: ProblemDraft) {
   const params = $('review-parameters');
   const units = draft.topic === 'unknown' ? {} : parameterUnits[draft.topic];
   const fields = { ...units, ...Object.fromEntries(Object.entries(draft.parameters).map(([key, quantity]) => [key, quantity.unit])) };
-  params.innerHTML = Object.entries(fields).map(([key, unit]) => `
-    <label><span>${escapeHtml(labelFor(key, draft.topic))}</span><small class="parameter-description">${escapeHtml(descriptionFor(key, draft.topic))}</small><span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(displayUnit(unit))}</span></span></label>
-  `).join('');
+  params.innerHTML = Object.entries(fields).map(([key, unit]) => {
+    const description = descriptionFor(key, draft.topic);
+    return `<label><span>${escapeHtml(labelFor(key, draft.topic))}</span>${description ? `<small class="parameter-description">${escapeHtml(description)}</small>` : ''}<span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(displayUnit(unit))}</span></span></label>`;
+  }).join('');
   show('review');
   $('review-title').focus();
 }
@@ -166,8 +167,8 @@ function descriptionFor(key: string, topic: ProblemDraft['topic']) {
     'collision-inelastic': {
       m1: '物体 1 的质量；物体 1 在碰撞前位于左侧',
       m2: '物体 2 的质量；与物体 1 共线碰撞',
-      v1: '物体 1 在碰撞前沿 +x 方向的速度',
-      v2: '物体 2 在碰撞前沿 +x 方向的速度',
+      v1: '碰撞前向右为正，向左为负',
+      v2: '碰撞前向右为正，向左为负',
       restitution: '恢复系数；0 表示完全非弹性，接近 1 表示越接近完全弹性',
     },
     'sliding-friction': {
@@ -184,7 +185,7 @@ function descriptionFor(key: string, topic: ProblemDraft['topic']) {
       wavelength: '入射单色可见光的真空波长',
       screenDist: '缝到观察屏的垂直距离',
     },
-  } as Record<string, Record<string, string>>)[topic]?.[key] ?? '题目参数的物理量及单位';
+  } as Record<string, Record<string, string>>)[topic]?.[key];
 }
 
 $<HTMLFormElement>('text-form').addEventListener('submit', event => {
