@@ -23,7 +23,9 @@ export type Topic =
     | 'collision-inelastic'
     | 'sliding-friction'
     | 'resistance-law'
-    | 'single-slit';
+    | 'single-slit'
+    | 'vertical-circle-rod'
+    | 'vertical-circle-rope';
 
 /**
  * 调用 physics-core 的求解入口。

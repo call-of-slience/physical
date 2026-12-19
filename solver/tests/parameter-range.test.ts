@@ -43,7 +43,9 @@ const BASE: Record<string, Record<string, Quantity>> = {
     'collision-inelastic': { m1: q(2, 'kg'), m2: q(1, 'kg'), v1: q(3, 'm/s'), v2: q(0, 'm/s'), restitution: q(0.5, '') },
     'sliding-friction': { frictionCoefficient: q(0.3, ''), mass: q(2, 'kg'), gravity: q(10, 'm/s²') },
     'resistance-law': { length: q(1, 'm'), diameter: q(1, 'mm') },
-    'single-slit': { slitWidth: q(0.1, 'mm'), wavelength: q(500, 'nm'), screenDist: q(1, 'm') }
+    'single-slit': { slitWidth: q(0.1, 'mm'), wavelength: q(500, 'nm'), screenDist: q(1, 'm') },
+    'vertical-circle-rod': { length: q(1, 'm'), mass: q(1, 'kg'), initialSpeed: q(50, 'm/s'), gravity: q(10, 'm/s²') },
+    'vertical-circle-rope': { length: q(1, 'm'), mass: q(1, 'kg'), initialSpeed: q(50, 'm/s'), gravity: q(10, 'm/s²') }
 };
 
 function draft(topic: Topic, patch: Record<string, Quantity>): ProblemDraft {
@@ -71,7 +73,9 @@ const JOINT_ONLY: string[] = [
     'collision-elastic:v2:max',
     'collision-inelastic:v1:min',
     'collision-inelastic:v2:max',
-    'em-combined-field:mass:min'
+    'em-combined-field:mass:min',
+    'vertical-circle-rod:initialSpeed:min',
+    'vertical-circle-rope:initialSpeed:min'
 ];
 
 describe('取值范围', () => {

@@ -23,7 +23,9 @@ export type SupportedTopic =
     | 'collision-inelastic'
     | 'sliding-friction'
     | 'resistance-law'
-    | 'single-slit';
+    | 'single-slit'
+    | 'vertical-circle-rod'
+    | 'vertical-circle-rope';
 
 export interface ParameterSpec {
     readonly key: string;
@@ -180,6 +182,18 @@ export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
         { key: 'slitWidth', label: '缝宽', unit: 'mm', min: 0.005, max: 2, step: 0.005, sign: 'positive' },
         { key: 'wavelength', label: '光波长', unit: 'nm', min: 380, max: 780, step: 1, sign: 'positive' },
         { key: 'screenDist', label: '缝到屏距离', unit: 'm', min: 0.1, max: 20, step: 0.1, sign: 'positive' }
+    ],
+    'vertical-circle-rod': [
+        { key: 'length', label: '轻杆长度', unit: 'm', min: 0.01, max: 10, step: 0.01, sign: 'positive' },
+        { key: 'mass', label: '小球质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'initialSpeed', label: '最低点初速度', unit: 'm/s', min: 0, max: 50, step: 0.1, sign: 'nonnegative' },
+        { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' }
+    ],
+    'vertical-circle-rope': [
+        { key: 'length', label: '轻绳长度', unit: 'm', min: 0.01, max: 10, step: 0.01, sign: 'positive' },
+        { key: 'mass', label: '小球质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'initialSpeed', label: '最低点初速度', unit: 'm/s', min: 0, max: 50, step: 0.1, sign: 'nonnegative' },
+        { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' }
     ]
 };
 

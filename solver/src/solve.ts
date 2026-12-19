@@ -21,6 +21,7 @@ import { solveCollisionInelastic } from './topics/collision-inelastic.ts';
 import { solveSlidingFriction } from './topics/sliding-friction.ts';
 import { solveResistanceLaw } from './topics/resistance-law.ts';
 import { solveSingleSlit } from './topics/single-slit.ts';
+import { solveVerticalCircleRod, solveVerticalCircleRope } from './topics/vertical-circle.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -81,6 +82,10 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
             return solveResistanceLaw(draft);
         case 'single-slit':
             return solveSingleSlit(draft);
+        case 'vertical-circle-rod':
+            return solveVerticalCircleRod(draft);
+        case 'vertical-circle-rope':
+            return solveVerticalCircleRope(draft);
         case 'unknown':
             return fail('UNKNOWN_TOPIC', '未能识别题型，无法求解');
         default:
