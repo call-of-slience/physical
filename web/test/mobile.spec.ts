@@ -271,3 +271,168 @@ test('首批六题型支持核对、双量纲曲线、调参和恢复', async ({
   await page.getByRole('button', { name: '恢复原题' }).click();
   await expect(page.locator('[data-control]')).not.toHaveValue('25');
 });
+
+test('下一批四题型显示共享字段并支持联动、调参和恢复', async ({ page }) => {
+  const topics = [
+    {
+      id: 'uniform-linear',
+      topic: 'uniform-linear',
+      title: '一维匀速运动',
+      statement: '物体以 5 m/s 的速度运动 3 s。',
+      parameters: {
+        initialVelocity: { value: 5, unit: 'm/s' },
+        duration: { value: 3, unit: 's' },
+      },
+      fields: [
+        ['initialVelocity', '初速度', 'm/s'],
+        ['duration', '时长', 's'],
+      ],
+    },
+    {
+      id: 'uniform-electric-field',
+      topic: 'uniform-electric-field',
+      title: '匀强电场中的粒子偏转',
+      statement: '粒子在匀强电场中运动，忽略重力。',
+      parameters: {
+        charge: { value: 2, unit: 'C' },
+        mass: { value: 3, unit: 'kg' },
+        speed: { value: 5, unit: 'm/s' },
+        duration: { value: 4, unit: 's' },
+      },
+      fields: [
+        ['charge', '电荷量', 'C'],
+        ['mass', '质量', 'kg'],
+        ['electricFieldY', '电场强度（沿 y 轴）', 'N/C'],
+        ['speed', '初速度', 'm/s'],
+        ['duration', '时长', 's'],
+      ],
+      missingField: 'electricFieldY',
+    },
+    {
+      id: 'spring-oscillator',
+      topic: 'spring-oscillator',
+      title: '弹簧振子',
+      statement: '水平弹簧振子从最大位移处静止释放。',
+      parameters: {
+        springConstant: { value: 9, unit: 'N/m' },
+        mass: { value: 1, unit: 'kg' },
+        amplitude: { value: 2, unit: 'm' },
+      },
+      fields: [
+        ['springConstant', '弹簧劲度系数', 'N/m'],
+        ['mass', '质量', 'kg'],
+        ['amplitude', '振幅', 'm'],
+      ],
+    },
+    {
+      id: 'inclined-plane',
+      topic: 'inclined-plane',
+      title: '光滑斜面下滑',
+      statement: '物体由静止沿光滑斜面下滑。',
+      parameters: {
+        angle: { value: 30, unit: 'deg' },
+        gravity: { value: 10, unit: 'm/s²' },
+        duration: { value: 2, unit: 's' },
+      },
+      fields: [
+        ['angle', '倾角', 'deg'],
+        ['gravity', '重力加速度', 'm/s²'],
+        ['duration', '时长', 's'],
+      ],
+    },
+  ];
+
+  await page.route('**/api/parse', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true,
+      drafts: topics.map(topic => ({
+        id: topic.id,
+        source: 'text',
+        statement: topic.statement,
+        topic: topic.topic,
+        parameters: topic.parameters,
+        questions: ['求解结果'],
+        warnings: topic.missingField ? ['未识别到电场强度'] : [],
+      })),
+    }),
+  }));
+  await page.route('**/api/solve', route => {
+    const draft = route.request().postDataJSON();
+    const parameterKeys = Object.keys(draft.parameters);
+    const answerKey = draft.parameters.electricFieldY ? 'electricFieldY' : parameterKeys[0];
+    const quantity = draft.parameters[answerKey];
+    const adjusted = quantity.value;
+    const solution = {
+      draft,
+      answers: [{ label: '求解结果', quantity: { value: adjusted, unit: quantity.unit } }],
+      steps: [
+        { id: 'calculate', title: '求解核心结果', explanation: '代入核对后的参数。', formula: '按题型关系求解', seriesIds: ['main'] },
+        { id: 'check', title: '检查过程曲线', explanation: '查看结果随时间的变化。', formula: '', seriesIds: ['check'] },
+      ],
+      scene: {
+        xLabel: '时间',
+        yLabel: '位移',
+        unit: '',
+        xUnit: 's',
+        yUnit: 'm',
+        series: [
+          { id: 'main', label: '运动曲线', kind: 'trajectory', points: [{ x: 0, y: 0 }, { x: 2, y: adjusted }] },
+          { id: 'check', label: '参考线', kind: 'guide', points: [{ x: 0, y: 0 }, { x: 2, y: adjusted / 2 }] },
+        ],
+      },
+      controls: parameterKeys.map(key => ({
+        key,
+        label: key,
+        min: 0,
+        max: 100,
+        step: 1,
+      })),
+    };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, solution }) });
+  });
+
+  await page.goto('/');
+  for (let index = 0; index < topics.length; index += 1) {
+    await page.getByLabel('输入题目文字').fill('下一批题型');
+    await page.getByRole('button', { name: '识别文字题目' }).click();
+    await expect(page.getByRole('heading', { name: '选择要解的题目' })).toBeVisible();
+    for (const topic of topics) {
+      await expect(page.locator('#draft-list')).toContainText(topic.title);
+    }
+
+    await page.getByRole('button', { name: '选择这题' }).nth(index).click();
+    await expect(page.getByRole('heading', { name: '核对题目' })).toBeVisible();
+    await expect(page.locator('#review-statement')).toHaveValue(topics[index].statement);
+    for (const [key, label, unit] of topics[index].fields) {
+      const field = page.locator('#review-parameters label').filter({ has: page.locator(`[data-param="${key}"]`) });
+      await expect(field).toContainText(label);
+      await expect(field.locator('.number-field > span')).toHaveText(unit);
+    }
+    if (topics[index].missingField) {
+      await page.locator(`[data-param="${topics[index].missingField}"]`).fill('4');
+    }
+    await page.getByRole('button', { name: '确认并求解' }).click();
+    await expect(page.getByRole('heading', { name: '答案与场景' })).toBeVisible();
+    await expect(page.locator('#result-topic')).toHaveText(topics[index].title);
+    await page.getByRole('button', { name: /求解核心结果/ }).click();
+    await expect(page.locator('[data-series="main"]')).toHaveClass(/active/);
+    await expect(page.locator('.step').first()).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-legend="check"]').click();
+    await expect(page.locator('[data-series="check"]')).toHaveClass(/active/);
+    await expect(page.locator('.step').nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+    if (index === 1) {
+      await page.locator('[data-control="electricFieldY"]').fill('8');
+      await page.getByRole('button', { name: '应用参数' }).click();
+      await expect(page.locator('#answers strong').first()).toContainText('8');
+      await page.getByRole('button', { name: '恢复原题' }).click();
+      await expect(page.locator('[data-control="electricFieldY"]')).toHaveValue('4');
+      await expect(page.locator('#answers strong').first()).toContainText('4');
+    }
+
+    if (index < topics.length - 1) {
+      await page.getByRole('button', { name: '解另一题' }).click();
+    }
+  }
+});

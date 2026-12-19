@@ -130,21 +130,23 @@ function openReview(draft: ProblemDraft) {
   const units = draft.topic === 'unknown' ? {} : parameterUnits[draft.topic];
   const fields = { ...units, ...Object.fromEntries(Object.entries(draft.parameters).map(([key, quantity]) => [key, quantity.unit])) };
   params.innerHTML = Object.entries(fields).map(([key, unit]) => `
-    <label>${escapeHtml(labelFor(key))}<span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(unit)}</span></span></label>
+    <label>${escapeHtml(labelFor(key, draft.topic))}<span class="number-field"><input type="number" step="any" required value="${draft.parameters[key]?.value ?? ''}" data-param="${escapeHtml(key)}" data-unit="${escapeHtml(unit)}"><span>${escapeHtml(unit)}</span></span></label>
   `).join('');
   show('review');
   $('review-title').focus();
 }
 
-function labelFor(key: string) {
+function labelFor(key: string, topic: ProblemDraft['topic']) {
   return ({
     height: '高度', speed: '初速度', gravity: '重力加速度', mass: '质量', charge: '电荷量',
-    field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: '入射角',
+    field: '磁感应强度', n1: '入射介质折射率', n2: '折射介质折射率', angle: topic === 'inclined-plane' ? '倾角' : '入射角',
     initialVelocity: '初速度', acceleration: '加速度', duration: '时长',
     force: '合力', emf: '电动势', internalResistance: '内阻', resistance: '外电阻',
     moles: '物质的量', initialPressure: '初始压强', initialVolume: '初始体积',
     wavelengthNm: '波长', slitSeparationMm: '缝距', screenDistanceM: '屏距',
     workFunction: '逸出功',
+    electricFieldY: '电场强度（沿 y 轴）', springConstant: '弹簧劲度系数',
+    amplitude: '振幅',
   } as Record<string, string>)[key] ?? key;
 }
 
@@ -276,6 +278,10 @@ function topicLabel(topic: string) {
     'gas-law-isothermal': '等温气体压缩',
     'double-slit-interference': '双缝干涉',
     'photoelectric-threshold': '光电效应阈频',
+    'uniform-linear': '一维匀速运动',
+    'uniform-electric-field': '匀强电场中的粒子偏转',
+    'spring-oscillator': '弹簧振子',
+    'inclined-plane': '光滑斜面下滑',
     unknown: '待确认题目',
   } as Record<string, string>)[topic] ?? '物理题';
 }
@@ -289,11 +295,7 @@ function renderSteps(solution: SolvedProblem) {
     button.className = 'step';
     button.setAttribute('aria-pressed', 'false');
     button.innerHTML = `<span class="step-index">${index + 1}</span><span><strong>${escapeHtml(step.title)}</strong><span>${escapeHtml(step.explanation)}</span>${step.formula ? `<code>${escapeHtml(step.formula)}</code>` : ''}</span>`;
-    button.addEventListener('click', () => {
-      highlightSeries(step.seriesIds);
-      button.classList.add('active');
-      button.setAttribute('aria-pressed', 'true');
-    });
+    button.addEventListener('click', () => highlightSeries(step.seriesIds, index));
     wrap.append(button);
   });
 }
@@ -332,7 +334,7 @@ function renderPlot(solution: SolvedProblem) {
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => button.addEventListener('click', () => highlightSeries([button.dataset.legend ?? ''])));
 }
 
-function highlightSeries(ids: string[]) {
+function highlightSeries(ids: string[], selectedStep?: number) {
   document.querySelectorAll<SVGPathElement>('[data-series]').forEach(path => path.classList.toggle('active', ids.includes(path.dataset.series ?? '')));
   document.querySelectorAll<HTMLButtonElement>('[data-legend]').forEach(button => {
     button.setAttribute('aria-pressed', String(ids.includes(button.dataset.legend ?? '')));
@@ -341,8 +343,10 @@ function highlightSeries(ids: string[]) {
     button.classList.remove('active');
     button.setAttribute('aria-pressed', 'false');
   });
-  const activeIndex = current?.steps.findIndex(step => step.seriesIds.some(id => ids.includes(id))) ?? -1;
-  document.querySelectorAll<HTMLButtonElement>('.step')[activeIndex]?.classList.add('active');
+  const activeIndex = selectedStep ?? current?.steps.findIndex(step => step.seriesIds.some(id => ids.includes(id))) ?? -1;
+  const activeStep = document.querySelectorAll<HTMLButtonElement>('.step')[activeIndex];
+  activeStep?.classList.add('active');
+  activeStep?.setAttribute('aria-pressed', 'true');
 }
 
 function renderControls(solution: SolvedProblem) {
