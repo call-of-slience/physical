@@ -38,7 +38,7 @@ export function solveCircuit(draft: ProblemDraft): SolveResult {
             steps: [
                 { id: 'current', title: '求电流', explanation: '闭合电路电流等于电动势除以总电阻。', formula: `I = E/(R+r) = ${fmt(emf)}/(${fmt(resistance)}+${fmt(internalResistance)}) = ${fmt(current)} A`, seriesIds: ['voltage-load'] },
                 { id: 'terminal', title: '求路端电压', explanation: '路端电压等于电动势减去内阻上的电压降。', formula: `U = E-Ir = ${fmt(emf)}-${fmt(current)}×${fmt(internalResistance)} = ${fmt(terminalVoltage)} V`, seriesIds: ['voltage-load'] },
-                { id: 'power', title: '求输出功率', explanation: '外电阻消耗的功率可由 I²R 或 UI 求得。', formula: `P = I²R = ${fmt(current)}²×${fmt(resistance)} = ${fmt(outputPower)} W`, seriesIds: ['power-load'] }
+                { id: 'power', title: '求输出功率', explanation: '外电阻消耗的功率可由 I²R 或 UI 求得。', formula: `P = I²R = ${fmt(current)}²×${fmt(resistance)} = ${fmt(outputPower)} W`, seriesIds: [] }
             ],
             scene: buildScene(outcome.result),
             controls: makeControls('circuit')
@@ -57,12 +57,8 @@ function buildProblem(draft: ProblemDraft, emf: number, internalResistance: numb
 
 function buildScene(result: SimulationResult): SceneData {
     const u = result.charts?.['x_t'];
-    const p = result.charts?.['y_t'];
     return {
         xLabel: '外电阻 R', yLabel: '路端电压 U', xUnit: 'Ω', yUnit: 'V', unit: '',
-        series: [
-            { id: 'voltage-load', label: '路端电压', kind: 'trajectory', points: u?.points.map(point => ({ x: point.x, y: point.y })) ?? [] },
-            { id: 'power-load', label: '输出功率', kind: 'guide', points: p?.points.map(point => ({ x: point.x, y: point.y })) ?? [] }
-        ]
+        series: [{ id: 'voltage-load', label: '路端电压', kind: 'trajectory', points: u?.points.map(point => ({ x: point.x, y: point.y })) ?? [] }]
     };
 }
