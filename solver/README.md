@@ -40,6 +40,10 @@ npm --prefix solver test         # 只跑测试
 | `collision-elastic` 一维完全弹性碰撞 | `collision-elastic` | 两条轨迹终点的速度分量，以及轨迹各采样点的速度 |
 | `force-composition` 力的合成 | `force-composition` | `maxValues` 中的 `currentResultant`、`currentAngle`，以及 `F_theta` 图表 |
 | `em-combined-field` 电磁复合场 | `em-combined-field` | 轨迹终点的位置与速度，以及轨迹采样 |
+| `collision-inelastic` 一维非弹性碰撞 | `collision-inelastic` | 两条轨迹终点的速度分量，以及恢复系数 |
+| `sliding-friction` 滑动摩擦力 | `sliding-friction` | 正压力、摩擦力和匀速拉力 |
+| `resistance-law` 电阻定律 | `resistance-law` | 基准电阻、横截面积和 R-L 曲线 |
+| `single-slit` 单缝衍射 | `single-slit` | 第一级暗纹角和屏上暗纹位置 |
 
 - 平抛、磁场与匀速圆周运动各调用 core 两次：第一次取得落地时间或周期，第二次以该时长重新采样，使轨迹恰好铺满落地前或一整圈。
 - 入射角的有效上限是 89°，与 core 的 `refraction` 模型一致；90° 是沿界面传播的掠射，不属于射向界面的入射。
@@ -102,6 +106,17 @@ npm --prefix solver test         # 只跑测试
 | 复合场 | `magneticFieldZ` | −10 ~ 10 T | 可为负，不能为 0 |
 | 复合场 | `speed` | 1e-3 ~ 3e7 m/s | 粒子沿 +x 入射，上限低于光速 |
 | 复合场 | `duration` | 1e-6 ~ 100 s | |
+| 非弹性碰撞 | `m1`、`m2` | 0.001 ~ 1000 kg | 与完全弹性碰撞一致 |
+| 非弹性碰撞 | `v1`、`v2` | −100 ~ 100 m/s | 带符号，需 v₁ > v₂ |
+| 非弹性碰撞 | `restitution` | 0 ~ 0.999 | 完全非弹性到接近完全弹性，范围内不含 e=1 |
+| 滑动摩擦力 | `frictionCoefficient` | 0 ~ 2 | 动摩擦因数，μ>1 时只作警告 |
+| 滑动摩擦力 | `mass` | 0.001 ~ 1000 kg | 水平面物体质量 |
+| 滑动摩擦力 | `gravity` | 0.1 ~ 30 m/s² | |
+| 电阻定律 | `length` | 0.01 ~ 100 m | 室温铜导线 |
+| 电阻定律 | `diameter` | 0.1 ~ 10 mm | 圆截面直径 |
+| 单缝衍射 | `slitWidth` | 0.005 ~ 2 mm | |
+| 单缝衍射 | `wavelength` | 380 ~ 780 nm | 可见光 |
+| 单缝衍射 | `screenDist` | 0.1 ~ 20 m | 远场条件 |
 
 磁场题、电场题与复合场题的质量、电荷量、速度跨越很多个数量级，控件使用线性步长，只适合微调；界面若要大幅调节，宜配合数量级选择或直接输入数值。
 

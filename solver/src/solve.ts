@@ -17,6 +17,10 @@ import { solveUniformCircularMotion } from './topics/uniform-circular-motion.ts'
 import { solveCollisionElastic } from './topics/collision-elastic.ts';
 import { solveForceComposition } from './topics/force-composition.ts';
 import { solveEmCombinedField } from './topics/em-combined-field.ts';
+import { solveCollisionInelastic } from './topics/collision-inelastic.ts';
+import { solveSlidingFriction } from './topics/sliding-friction.ts';
+import { solveResistanceLaw } from './topics/resistance-law.ts';
+import { solveSingleSlit } from './topics/single-slit.ts';
 
 export type { SolveResult } from '../../shared/contracts.ts';
 
@@ -69,6 +73,14 @@ export function solveProblem(draft: ProblemDraft): SolveResult {
             return solveForceComposition(draft);
         case 'em-combined-field':
             return solveEmCombinedField(draft);
+        case 'collision-inelastic':
+            return solveCollisionInelastic(draft);
+        case 'sliding-friction':
+            return solveSlidingFriction(draft);
+        case 'resistance-law':
+            return solveResistanceLaw(draft);
+        case 'single-slit':
+            return solveSingleSlit(draft);
         case 'unknown':
             return fail('UNKNOWN_TOPIC', '未能识别题型，无法求解');
         default:

@@ -19,7 +19,11 @@ export type SupportedTopic =
     | 'uniform-circular-motion'
     | 'collision-elastic'
     | 'force-composition'
-    | 'em-combined-field';
+    | 'em-combined-field'
+    | 'collision-inelastic'
+    | 'sliding-friction'
+    | 'resistance-law'
+    | 'single-slit';
 
 export interface ParameterSpec {
     readonly key: string;
@@ -155,6 +159,27 @@ export const TOPIC_SPECS: Record<SupportedTopic, readonly ParameterSpec[]> = {
         { key: 'speed', label: '初速度', unit: 'm/s', min: 1e-3, max: 3e7, step: 1e-3, sign: 'positive' },
         // 下限 1 μs：同匀强电场题，带电粒子的偏转发生在微秒量级
         { key: 'duration', label: '运动时长', unit: 's', min: 1e-6, max: 100, step: 1e-6, sign: 'positive' }
+    ],
+    'collision-inelastic': [
+        { key: 'm1', label: '物体 1 质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'm2', label: '物体 2 质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'v1', label: '物体 1 碰前速度', unit: 'm/s', min: -100, max: 100, step: 0.1, sign: 'signed' },
+        { key: 'v2', label: '物体 2 碰前速度', unit: 'm/s', min: -100, max: 100, step: 0.1, sign: 'signed' },
+        { key: 'restitution', label: '恢复系数', unit: '', min: 0, max: 0.999, step: 0.01, sign: 'nonnegative' }
+    ],
+    'sliding-friction': [
+        { key: 'frictionCoefficient', label: '动摩擦因数', unit: '', min: 0, max: 2, step: 0.01, sign: 'nonnegative' },
+        { key: 'mass', label: '物体质量', unit: 'kg', min: 0.001, max: 1000, step: 0.001, sign: 'positive' },
+        { key: 'gravity', label: '重力加速度', unit: 'm/s²', min: 0.1, max: 30, step: 0.1, sign: 'positive' }
+    ],
+    'resistance-law': [
+        { key: 'length', label: '导线长度', unit: 'm', min: 0.01, max: 100, step: 0.01, sign: 'positive' },
+        { key: 'diameter', label: '导线直径', unit: 'mm', min: 0.1, max: 10, step: 0.1, sign: 'positive' }
+    ],
+    'single-slit': [
+        { key: 'slitWidth', label: '缝宽', unit: 'mm', min: 0.005, max: 2, step: 0.005, sign: 'positive' },
+        { key: 'wavelength', label: '光波长', unit: 'nm', min: 380, max: 780, step: 1, sign: 'positive' },
+        { key: 'screenDist', label: '缝到屏距离', unit: 'm', min: 0.1, max: 20, step: 0.1, sign: 'positive' }
     ]
 };
 
