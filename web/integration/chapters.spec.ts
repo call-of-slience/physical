@@ -16,6 +16,10 @@ const cases = [
   ['物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', '物体 1 碰后速度', '0.67 m/s'],
   ['两分力共点，分力1 F1=3 N沿+x方向，分力2 F2=4 N与分力1夹角θ=90°，求合力大小。', '合力', '5 N'],
   ['带电粒子沿+x方向射入匀强电磁复合场，质量m=2 kg，电荷量q=-3 C，速率v=4 m/s，电场沿+y方向且Ey=-2 N/C，磁场沿+z方向且Bz=1 T，运动时间t=3 s，忽略重力，求末位置和末速率。', '末位置 x', '-9.91 m'],
+  ['物体1和物体2在一维轨道上发生完全非弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，恢复系数e=0，求碰后速度。', '物体 1 碰后速度', '2.33 m/s'],
+  ['物体质量m=5 kg，在水平面上沿+x方向受水平拉力匀速滑动，动摩擦因数μ=0.2，取重力加速度g=10 m/s²，求滑动摩擦力和拉力大小。', '滑动摩擦力', '10 N'],
+  ['室温下粗细均匀、圆截面的铜导线，长度l=2 m，直径d=1 mm，求电阻。', '电阻', '0.04 Ω'],
+  ['单色可见光发生远场夫琅禾费单缝衍射，缝宽a=0.5 mm，波长λ=500 nm，屏距L=2 m，求距中央亮纹中心最近的暗纹距离。', '暗纹距离', '2 mm'],
 ];
 
 async function confirmProblem(page: Page) {
@@ -95,4 +99,24 @@ test('电磁复合场从题图到轨迹并可恢复原参数', async ({ page }) 
   await expect(x).toHaveText('1.99 m');
   await page.getByRole('button', { name: '恢复原题' }).click();
   await expect(x).toHaveText('-9.91 m');
+});
+
+test('第四批多题图可核对铜导线缺项、求解和恢复', async ({ page }) => {
+  await page.goto('/');
+  const image = fileURLToPath(new URL('../../backend/fixtures/fourth-batch.png', import.meta.url));
+  await page.locator('#camera').setInputFiles(image);
+  const choices = page.getByRole('button', { name: '选择这题' });
+  await expect(choices).toHaveCount(2, { timeout: 20_000 });
+  await choices.first().click();
+  await expect(page.locator('[data-param="diameter"]')).toHaveValue('1');
+  await expect(page.locator('#warnings')).toContainText('未识别到长度');
+  await page.locator('[data-param="length"]').fill('2');
+  await confirmProblem(page);
+  const result = page.locator('#answers strong').first();
+  await expect(result).toHaveText('0.04 Ω');
+  await page.locator('[data-control="length"]').fill('4');
+  await page.getByRole('button', { name: '应用参数' }).click();
+  await expect(result).toHaveText('0.09 Ω');
+  await page.getByRole('button', { name: '恢复原题' }).click();
+  await expect(result).toHaveText('0.04 Ω');
 });
