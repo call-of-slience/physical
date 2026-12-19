@@ -24,4 +24,10 @@ export const parameterUnits: Record<Topic, Record<string, string>> = {
   'single-slit': { slitWidth: 'mm', wavelength: 'nm', screenDist: 'm' },
   'vertical-circle-rod': { length: 'm', mass: 'kg', initialSpeed: 'm/s', gravity: 'm/s²' },
   'vertical-circle-rope': { length: 'm', mass: 'kg', initialSpeed: 'm/s', gravity: 'm/s²' },
+  'rod-release': { length: 'm', gravity: 'm/s²' },
+  'rod-release-split': { length: 'm', gravity: 'm/s²', mass: 'kg', angle: 'deg', massRatio: '1' },
 };
+
+export function supportsSymbolicInput(topic: Topic | 'unknown'): boolean {
+  return topic === 'rod-release' || topic === 'rod-release-split';
+}
