@@ -697,6 +697,83 @@ test('第四批题型：铜导线电阻和单缝衍射提取参数', async () =>
   });
 });
 
+test('竖直圆周：独立识别轻杆和轻绳并提取参数', async () => {
+  const rod = await json(await postJson({
+    text: '小球固定在无质量刚性轻杆的一端，绕光滑固定轴在竖直平面内做圆周运动。小球从最低点以切向初速度v0=6 m/s出发，杆长L=1 m，小球质量m=0.5 kg，取重力加速度g=10 m/s²，求最高点速度和杆对球的作用力。',
+  }));
+  assert.ok(rod.ok);
+  assert.equal(rod.drafts[0].topic, 'vertical-circle-rod');
+  assert.deepEqual(rod.drafts[0].parameters, {
+    length: { value: 1, unit: 'm' },
+    mass: { value: 0.5, unit: 'kg' },
+    initialSpeed: { value: 6, unit: 'm/s' },
+    gravity: { value: 10, unit: 'm/s²' },
+  });
+  assert.deepEqual(rod.drafts[0].warnings, []);
+
+  const rope = await json(await postJson({
+    text: '质量m=0.2 kg的小球系于轻绳末端，绳长L=0.8 m，在重力作用下于竖直平面内绕固定点做圆周运动。小球从最低点以初速度v0=5 m/s沿切线运动，取g=10 m/s²，求最高点速度和绳拉力。',
+  }));
+  assert.ok(rope.ok);
+  assert.equal(rope.drafts[0].topic, 'vertical-circle-rope');
+  assert.deepEqual(rope.drafts[0].parameters, {
+    length: { value: 0.8, unit: 'm' },
+    mass: { value: 0.2, unit: 'kg' },
+    initialSpeed: { value: 5, unit: 'm/s' },
+    gravity: { value: 10, unit: 'm/s²' },
+  });
+  assert.deepEqual(rope.drafts[0].warnings, []);
+});
+
+test('竖直圆周：缺项留空并拒绝静止释放、脱杆落地和弹射分裂', async () => {
+  const missing = await json(await postJson({
+    text: '小球固定在无质量轻杆一端，绕固定轴在竖直平面做圆周运动，从最低点以初速度v0=6 m/s出发，在重力作用下求杆长、质量和最高点速度。',
+  }));
+  assert.ok(missing.ok);
+  assert.equal(missing.drafts[0].topic, 'vertical-circle-rod');
+  assert.deepEqual(missing.drafts[0].parameters, {
+    initialSpeed: { value: 6, unit: 'm/s' },
+  });
+  assert.deepEqual(missing.drafts[0].warnings, [
+    '未识别到杆长，请补充。',
+    '未识别到质量，请补充。',
+    '未识别到重力加速度，请补充。',
+  ]);
+
+  const missingSpeed = await json(await postJson({
+    text: '小球固定在无质量轻杆一端，绕固定轴在竖直平面内做圆周运动，从最低点以初速度沿切线运动，杆长L=1 m，质量m=1 kg，在重力作用下取g=10 m/s²，求最高点速度。',
+  }));
+  assert.ok(missingSpeed.ok);
+  assert.equal(missingSpeed.drafts[0].topic, 'vertical-circle-rod');
+  assert.equal('initialSpeed' in missingSpeed.drafts[0].parameters, false);
+  assert.deepEqual(missingSpeed.drafts[0].warnings, ['未识别到最低点初速度，请补充。']);
+
+  const unsupported = [
+    '轻绳系着小球从最高点由静止释放，在竖直平面内做圆周运动，求绳拉力。',
+    '小球固定在轻杆一端，从最低点以初速度v0=6 m/s在竖直平面内做圆周运动，脱离轻杆后做平抛并落地，杆长L=1 m，质量m=1 kg，取g=10 m/s²。',
+    '轻杆端的小球从最低点以初速度v0=6 m/s开始竖直圆周运动，随后弹射分裂成两球，杆长L=1 m，质量m=1 kg，取g=10 m/s²。',
+    '小球系在轻绳末端，从最低点以初速度v0=0 m/s在竖直平面内做圆周运动，绳长L=1 m，质量m=1 kg，取g=10 m/s²。',
+  ];
+  for (const text of unsupported) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, 'unknown');
+    assert.deepEqual(result.drafts[0].parameters, {});
+  }
+});
+
+test('竖直圆周：多题按题号拆分且各自提取参数', async () => {
+  const result = await json(await postJson({
+    text: [
+      '1. 小球固定在轻杆一端，从最低点以初速度v0=6 m/s开始竖直圆周运动，杆长L=1 m，质量m=1 kg，取g=10 m/s²，求最高点速率。',
+      '2. 小球系在轻绳一端，从最低点以初速度v0=5 m/s开始在竖直平面内做圆周运动，绳长L=0.8 m，质量m=0.2 kg，取g=10 m/s²，求绳拉力。',
+    ].join('\n'),
+  }));
+  assert.ok(result.ok);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), ['vertical-circle-rod', 'vertical-circle-rope']);
+  assert.deepEqual(result.drafts.map((draft) => draft.parameters.initialSpeed.value), [6, 5]);
+});
+
 test('第四批题型：范围之外和既有题型相近的题目拒识别', async () => {
   const cases = [
     ['物体1和物体2在一维轨道上发生完全弹性碰撞，碰撞前物体1在左侧，物体1质量m1=2 kg，碰前速度v1=4 m/s，物体2质量m2=1 kg，碰前速度v2=-1 m/s，求碰后速度。', 'collision-elastic'],
@@ -785,4 +862,27 @@ test('照片识别：真实电磁复合场题保留带符号参数', async () =>
     speed: { value: 4, unit: 'm/s' },
     duration: { value: 3, unit: 's' },
   });
+});
+
+test('照片识别：真实轻杆和轻绳竖直圆周题分别提取参数', async () => {
+  const response = await postPhoto('vertical-circle.png');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 2);
+  assert.deepEqual(result.drafts.map((draft) => draft.topic), ['vertical-circle-rod', 'vertical-circle-rope']);
+  assert.deepEqual(result.drafts.map((draft) => draft.parameters), [
+    {
+      length: { value: 1, unit: 'm' },
+      mass: { value: 0.5, unit: 'kg' },
+      initialSpeed: { value: 6, unit: 'm/s' },
+      gravity: { value: 10, unit: 'm/s²' },
+    },
+    {
+      length: { value: 0.8, unit: 'm' },
+      mass: { value: 0.2, unit: 'kg' },
+      initialSpeed: { value: 5, unit: 'm/s' },
+      gravity: { value: 10, unit: 'm/s²' },
+    },
+  ]);
 });

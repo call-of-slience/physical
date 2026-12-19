@@ -5,7 +5,7 @@ import { normalizeText } from './numbers.ts';
 import { detectTopic } from './topic.ts';
 
 /** 题号的开头：`3.`、`3、`、`(3)`、`（3）`、`第3题`、`【3】`。 */
-const ITEM_START = /^\s*(?:第\s*)?[(（【\[]?\s*(\d{1,2})\s*(?:[.．、,，)）】\]]|题(?![\d])(?:\s|$))/;
+const ITEM_START = /^\s*(?:第\s*)?[(（【\[]?\s*(\d{1,2})\s*(?:[.．、,，)）】\]]|题(?![\d]))/;
 
 /** 文本中最多允许的题目数量，避免异常输入导致生成过多草稿。 */
 export const MAX_ITEMS = 20;

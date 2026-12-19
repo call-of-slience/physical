@@ -74,4 +74,15 @@ node scripts/make-fixtures.mjs
 
 真实 OCR 验收图片为 `fixtures/uniform-electric-field.png`，测试应核对题型以及带符号的电荷量和电场强度。支持范围外的运动设置应返回 `unknown`；多题输入仍最多保留 20 道题。
 
+## 竖直圆周题型识别验收
+
+竖直圆周只识别从最低点以已知切向初速度出发、处于重力场中的小球轻杆或轻绳模型。参数使用共享接口中的 `length`、`mass`、`initialSpeed` 和 `gravity`；未在题面明确给出的参数留空并逐项警告。
+
+| 题型 | 独立中文题干 | 核对结果 |
+| --- | --- | --- |
+| 轻杆 | `小球固定在无质量刚性轻杆的一端，绕光滑固定轴在竖直平面内做圆周运动。小球从最低点以切向初速度v0=6 m/s出发，杆长L=1 m，小球质量m=0.5 kg，取重力加速度g=10 m/s²，求最高点速度和杆对球的作用力。` | `vertical-circle-rod`；提取杆长 `1 m`、质量 `0.5 kg`、初速度 `6 m/s`、重力加速度 `10 m/s²`。 |
+| 轻绳 | `质量m=0.2 kg的小球系于轻绳末端，绳长L=0.8 m，在重力作用下于竖直平面内绕固定点做圆周运动。小球从最低点以初速度v0=5 m/s沿切线运动，取g=10 m/s²，求最高点速度和绳拉力。` | `vertical-circle-rope`；提取绳长 `0.8 m`、质量 `0.2 kg`、初速度 `5 m/s`、重力加速度 `10 m/s²`。 |
+
+竖直静止释放、脱离轻杆后落地、弹射或分裂的复合题应为 `unknown`。真实 OCR 验收图片 `fixtures/vertical-circle.png` 同时包含轻杆和轻绳题；测试还覆盖缺项警告及题号多题拆分。
+
 其余章节的接入顺序建议：先完成已有题型的求解器和参数控件，再依次接入 `uniform-accelerated`、`newton-second-law`、`circuit`、`gas-law-isothermal`、`double-slit-interference`、`photoelectric-threshold`；每章应先补充手算边界和求解验收，再扩展识别关键词与 OCR 图片。

@@ -61,6 +61,22 @@ function hasZMagneticField(text: string): boolean {
   return /沿[+＋]?z方向[^，,；;。电]{0,24}(?:的)?(?:匀强)?磁场|(?:匀强)?磁场[^，,；;。电]{0,24}沿[+＋]?z方向|(?:B_z|Bz)\s*[=为是约取:：]/i.test(text);
 }
 
+function hasVerticalCircleContext(text: string): boolean {
+  return /竖直.{0,12}圆周|圆周.{0,12}竖直/.test(text)
+    && /小球|球体/.test(text)
+    && /重力|g\s*[=为是]/i.test(text)
+    && /最低点/.test(text)
+    && /(?:初速度|初速|初始速度|切向速度|切线速度|速率|速度|v₀|v0)/i.test(text)
+    && /(?:从|由)\s*最低点|最低点.{0,20}(?:出发|开始|以|给|获得|速度|速率)/.test(text);
+}
+
+function isUnsupportedVerticalCircle(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
+  return /(?:静止释放|由静止释放|从静止释放)/.test(text)
+    || params?.initialSpeed?.value === 0
+    || /(?:脱离|脱开|脱落|离开).{0,8}(?:轻杆|轻绳|杆|绳)|(?:轻杆|轻绳|杆|绳).{0,8}(?:脱离|脱开|脱落|离开)/.test(text)
+    || /弹射|分裂|分离|爆炸|碰撞|变长|变短|长度变化|长度改变|可伸长|弹性绳|移动支点|支点运动|悬点运动|摩擦力|空气阻力|电场力|磁场力/.test(text);
+}
+
 function inelasticRestitutionOutsideRange(text: string, params?: Record<string, { value: number; unit: string }>): boolean {
   if (params?.restitution) {
     const e = params.restitution.value;
@@ -367,6 +383,34 @@ export const TOPICS: TopicSpec[] = [
       { key: 'slitWidth', unit: 'mm', label: '缝宽', names: /^(?:单缝宽度|缝宽|狭缝宽度|狭缝宽|a)$/ },
       { key: 'wavelength', unit: 'nm', label: '波长', names: /^(?:波长|λ)$/ },
       { key: 'screenDist', unit: 'm', label: '屏距', names: /^(?:屏幕距离|屏距|屏距离|l|L)$/ },
+    ],
+  },
+  {
+    topic: 'vertical-circle-rod',
+    keywords: [[/竖直.{0,12}圆周|圆周.{0,12}竖直/, 3], [/轻杆|轻质杆|刚性轻杆|轻质刚性杆|无质量.{0,4}杆/, 3], [/最低点|切向速度/, 2]],
+    supported: (text, params) => hasVerticalCircleContext(text)
+      && /轻杆|轻质杆|刚性轻杆|轻质刚性杆|无质量.{0,4}杆/.test(text)
+      && !/轻绳|轻质绳|无质量.{0,4}绳/.test(text)
+      && !isUnsupportedVerticalCircle(text, params),
+    params: [
+      { key: 'length', unit: 'm', label: '杆长', names: /^(?:(?:轻(?:质)?(?:杆|绳)|(?:无质量)?(?:杆|绳))(?:的)?长度|(?:轻(?:质)?(?:杆|绳)|(?:无质量)?(?:杆|绳))长|长度|圆周半径|半径|L|l|R|r)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:(?:小球|球体|球)(?:的)?质量|质量|m)$/ },
+      { key: 'initialSpeed', unit: 'm/s', label: '最低点初速度', names: /^(?:最低点(?:处)?(?:的)?初速度|初始切向速度|切向初速度|切向速度|切线速度|初始速度|初速度|初速|速度|速率|v₀|v0|v)$/ },
+      { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
+    ],
+  },
+  {
+    topic: 'vertical-circle-rope',
+    keywords: [[/竖直.{0,12}圆周|圆周.{0,12}竖直/, 3], [/轻绳|轻质绳|无质量.{0,4}绳/, 3], [/最低点|切向速度/, 2]],
+    supported: (text, params) => hasVerticalCircleContext(text)
+      && /轻绳|轻质绳|无质量.{0,4}绳/.test(text)
+      && !/轻杆|轻质杆|刚性轻杆|无质量.{0,4}杆/.test(text)
+      && !isUnsupportedVerticalCircle(text, params),
+    params: [
+      { key: 'length', unit: 'm', label: '绳长', names: /^(?:(?:轻(?:质)?(?:杆|绳)|(?:无质量)?(?:杆|绳))(?:的)?长度|(?:轻(?:质)?(?:杆|绳)|(?:无质量)?(?:杆|绳))长|长度|圆周半径|半径|L|l|R|r)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:(?:小球|球体|球)(?:的)?质量|质量|m)$/ },
+      { key: 'initialSpeed', unit: 'm/s', label: '最低点初速度', names: /^(?:最低点(?:处)?(?:的)?初速度|初始切向速度|切向初速度|切向速度|切线速度|初始速度|初速度|初速|速度|速率|v₀|v0|v)$/ },
+      { key: 'gravity', unit: 'm/s²', label: '重力加速度', names: /^(?:重力加速度|g)$/ },
     ],
   },
 ];
