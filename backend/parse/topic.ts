@@ -10,6 +10,7 @@ export function detectTopic(text: string): TopicSpec | null {
   let bestScore = 0;
   let tied = false;
   for (const spec of TOPICS) {
+    if (spec.supported && !spec.supported(text)) continue;
     let score = 0;
     for (const [pattern, weight] of spec.keywords) {
       if (pattern.test(text)) score += weight;

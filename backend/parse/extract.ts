@@ -52,11 +52,21 @@ export function findQuantity(text: string, spec: ParamSpec): Quantity | null {
  */
 const UNIT_SPELLINGS: Record<string, string[]> = {
   m: ['m', '米'],
+  s: ['s', '秒'],
   'm/s': ['m/s', '米/秒', '米每秒'],
   'm/s²': ['m/s²', 'm/s2', '米/秒²', '米/秒2'],
   kg: ['kg', '千克', '公斤'],
   C: ['C', '库仑', '库'],
   T: ['T', '特', '特斯拉'],
+  N: ['N', '牛'],
+  'Ω': ['Ω', '欧姆'],
+  V: ['V', '伏', '伏特'],
+  mol: ['mol', '摩尔'],
+  Pa: ['Pa', '帕', '帕斯卡'],
+  'm³': ['m³', 'm3', '立方米'],
+  nm: ['nm', '纳米'],
+  mm: ['mm', '毫米'],
+  eV: ['eV', '电子伏', '电子伏特'],
   // OCR 常把“°”认成引号或字母 o。
   deg: ['°', 'º', '度', '“', '”', '‘', 'o', 'O', '"'],
 };

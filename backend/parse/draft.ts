@@ -64,7 +64,7 @@ export function buildDraft(item: SplitItem, source: ProblemDraft['source'], inde
   let parameters: Record<string, Quantity> = {};
   let topic: Topic | 'unknown' = 'unknown';
   if (!spec) {
-    warnings.push('无法判断题型，请从平抛、匀强磁场、平面折射中选择。');
+    warnings.push('无法判断题型，请从支持的题型中选择。');
   } else {
     topic = spec.topic;
     const extracted = extractParams(statement, spec);

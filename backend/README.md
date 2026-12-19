@@ -45,3 +45,20 @@ node scripts/make-fixtures.mjs
 ```
 
 重新生成需要系统安装 SimSun 和 Microsoft YaHei 字体。
+
+## 首批扩展题型接入验收
+
+以下题干可直接用于文本接入和手算核对；参数不应编造，支持范围之外应返回 `unknown`。
+
+| 题型 | 可集成中文题干 | 文本验收 |
+| --- | --- | --- |
+| 一维匀变速运动 | `物体初速度v0=5 m/s，以加速度a=2 m/s²匀变速运动t=3 s，求末速度和位移。` | topic 为 `uniform-accelerated`；末速度手算为 `11 m/s`，位移为 `24 m`；缺少任一参数时该参数留空并警告。 |
+| 牛顿第二定律 | `物体由静止出发，受恒定合力F=10 N，质量m=2 kg，运动时间t=4 s，求加速度和末速度。` | topic 为 `newton-second-law`；加速度为 `5 m/s²`，末速度为 `20 m/s`；只支持由静止出发。 |
+| 闭合电路 | `闭合电路电动势E=6 V，内阻r=1 Ω，外电阻R=5 Ω，求电流和路端电压。` | topic 为 `circuit`；电流为 `1 A`，路端电压为 `5 V`。 |
+| 等温气体定律 | `一定量理想气体n=2 mol，初始压强p0=100 Pa，初始体积V0=0.5 m³，等温压缩至初始体积的一半，求末压强。` | topic 为 `gas-law-isothermal`；末压强为 `200 Pa`；膨胀、压缩至三分之一等其他压缩比应为 `unknown`。 |
+| 双缝干涉 | `光的波长λ=500 nm，双缝间距d=1 mm，屏距L=2 m，求相邻亮纹间距。` | topic 为 `double-slit-interference`；相邻亮纹间距为 `1 mm`。 |
+| 光电效应阈值 | `某金属的逸出功W=2 eV，求光电效应的极限频率。` | topic 为 `photoelectric-threshold`；`ν0 = W/h ≈ 4.83×10^14 Hz`（按 `1 eV=1.602×10^-19 J`、`h=6.626×10^-34 J·s`）。 |
+
+真实 OCR 验收图片为 `fixtures/uniform-accelerated.png`。其应识别为一维匀变速运动草稿，并保留题面原文与参数。
+
+其余章节的接入顺序建议：先完成已有题型的求解器和参数控件，再依次接入 `uniform-accelerated`、`newton-second-law`、`circuit`、`gas-law-isothermal`、`double-slit-interference`、`photoelectric-threshold`；每章应先补充手算边界和求解验收，再扩展识别关键词与 OCR 图片。

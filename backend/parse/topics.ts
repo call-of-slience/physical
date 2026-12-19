@@ -1,4 +1,4 @@
-// 三种题型的识别规则：判断题型的关键词，以及各参数在题面中的写法。
+// 题型的识别规则：判断题型的关键词，以及各参数在题面中的写法。
 import type { Topic } from '../shared/contracts.ts';
 
 export interface ParamSpec {
@@ -19,6 +19,8 @@ export interface TopicSpec {
   /** 关键词及权重，权重合计最高者胜出。 */
   keywords: [RegExp, number][];
   params: ParamSpec[];
+  /** 首批章节范围之外的题面须拒绝识别。 */
+  supported?: (text: string) => boolean;
 }
 
 export const TOPICS: TopicSpec[] = [
@@ -48,6 +50,63 @@ export const TOPICS: TopicSpec[] = [
       { key: 'n1', unit: '1', label: '入射介质的折射率', names: /^n\s*[1₁]$/, unitless: true },
       { key: 'n2', unit: '1', label: '折射介质的折射率', names: /^n\s*[2₂]$/, unitless: true },
       { key: 'angle', unit: 'deg', label: '入射角', names: /^(?:入射角|i)$/ },
+    ],
+  },
+  {
+    topic: 'uniform-accelerated',
+    keywords: [[/匀变速/, 3], [/初速度/, 2], [/加速度/, 2], [/末速度|位移/, 1]],
+    params: [
+      { key: 'initialVelocity', unit: 'm/s', label: '初速度', names: /^(?:初速度|初速|v₀|v0)$/ },
+      { key: 'acceleration', unit: 'm/s²', label: '加速度', names: /^(?:加速度|a)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'newton-second-law',
+    keywords: [[/牛顿第二定律|恒定合力|合力/, 3], [/由静止|静止出发/, 3], [/加速度|末速度/, 1]],
+    supported: (text) => /由静止|静止出发|从静止/.test(text) && !/初速度.{0,8}[1-9一二三四五六七八九]/.test(text),
+    params: [
+      { key: 'force', unit: 'N', label: '合力', names: /^(?:恒定合力|合力|力|F)$/ },
+      { key: 'mass', unit: 'kg', label: '质量', names: /^(?:质量|m)$/ },
+      { key: 'duration', unit: 's', label: '运动时长', names: /^(?:运动时长|时长|时间|t)$/ },
+    ],
+  },
+  {
+    topic: 'circuit',
+    keywords: [[/闭合电路|路端电压|内阻|外电阻/, 3], [/电动势/, 2], [/电流/, 1]],
+    params: [
+      { key: 'emf', unit: 'V', label: '电动势', names: /^(?:电动势|电势差|E)$/ },
+      { key: 'internalResistance', unit: 'Ω', label: '内阻', names: /^(?:内阻|r)$/ },
+      { key: 'resistance', unit: 'Ω', label: '外电阻', names: /^(?:外电阻|负载电阻|电阻|R)$/ },
+    ],
+  },
+  {
+    topic: 'gas-law-isothermal',
+    keywords: [[/等温/, 3], [/压缩/, 2], [/物质的量|摩尔数|初始压强|初始体积/, 2]],
+    supported: (text) => /等温/.test(text)
+      && /压缩/.test(text)
+      && !/(?:膨胀|两倍|三倍|三分之一|三分之一|四分之一|四分之一|1\s*\/\s*[34]|0\.25|0\.75)/.test(text)
+      && /(?:体积.{0,12}一半|体积.{0,12}(?:二分之一|1\s*\/\s*2|1\s*÷\s*2|0\.5)|压缩至.{0,12}一半)/.test(text),
+    params: [
+      { key: 'moles', unit: 'mol', label: '物质的量', names: /^(?:物质的量|摩尔数|n)$/ },
+      { key: 'initialPressure', unit: 'Pa', label: '初始压强', names: /^(?:初始压强|压强|p₀|p0|P0)$/ },
+      { key: 'initialVolume', unit: 'm³', label: '初始体积', names: /^(?:初始体积|体积|V₀|V0)$/ },
+    ],
+  },
+  {
+    topic: 'double-slit-interference',
+    keywords: [[/双缝|双缝干涉|相邻亮纹|明纹间距/, 3], [/波长/, 2], [/缝距/, 2], [/屏距/, 2]],
+    params: [
+      { key: 'wavelengthNm', unit: 'nm', label: '波长', names: /^(?:波长|λ)$/ },
+      { key: 'slitSeparationMm', unit: 'mm', label: '缝距', names: /^(?:双缝间距|缝间距|缝距|d)$/ },
+      { key: 'screenDistanceM', unit: 'm', label: '屏距', names: /^(?:屏幕距离|屏距|l|L)$/ },
+    ],
+  },
+  {
+    topic: 'photoelectric-threshold',
+    keywords: [[/光电效应|光电效应极限|极限频率|截止频率|逸出功/, 3], [/频率/, 1]],
+    params: [
+      { key: 'workFunction', unit: 'eV', label: '逸出功', names: /^(?:逸出功|脱出功|功函数|W)$/ },
     ],
   },
 ];

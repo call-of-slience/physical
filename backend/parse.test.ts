@@ -99,6 +99,62 @@ test('缺失的数值不编造：参数留空并给出警告', async () => {
   assert.deepEqual(draft.warnings, ['未识别到重力加速度，请补充。']);
 });
 
+test('扩展题型：匀变速运动提取参数并保留缺失量', async () => {
+  const response = await postJson({ text: '物体初速度v0=5 m/s，以加速度a=2 m/s²匀变速运动t=3 s，求末速度和位移。' });
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts[0].topic, 'uniform-accelerated');
+  assert.deepEqual(result.drafts[0].parameters, {
+    initialVelocity: { value: 5, unit: 'm/s' },
+    acceleration: { value: 2, unit: 'm/s²' },
+    duration: { value: 3, unit: 's' },
+  });
+
+  const missing = await postJson({ text: '物体以初速度匀变速运动，已知加速度为2 m/s²和运动时长为3 s，求末速度和位移。' });
+  const missingResult = await json(missing);
+  assert.ok(missingResult.ok);
+  assert.equal(missingResult.drafts[0].topic, 'uniform-accelerated');
+  assert.equal('initialVelocity' in missingResult.drafts[0].parameters, false);
+  assert.deepEqual(missingResult.drafts[0].warnings, ['未识别到初速度，请补充。']);
+});
+
+test('扩展题型：牛顿定律、电路、气体、双缝和光电效应', async () => {
+  const cases = [
+    ['物体由静止出发，受恒定合力F=10 N，质量m=2 kg，运动时间t=4 s，求加速度和末速度。', 'newton-second-law', {
+      force: { value: 10, unit: 'N' }, mass: { value: 2, unit: 'kg' }, duration: { value: 4, unit: 's' },
+    }],
+    ['闭合电路电动势E=6 V，内阻r=1 Ω，外电阻R=5 Ω，求电流和路端电压。', 'circuit', {
+      emf: { value: 6, unit: 'V' }, internalResistance: { value: 1, unit: 'Ω' }, resistance: { value: 5, unit: 'Ω' },
+    }],
+    ['一定量理想气体n=2 mol，初始压强p0=100 Pa，初始体积V0=0.5 m³，等温压缩至初始体积的一半，求末压强。', 'gas-law-isothermal', {
+      moles: { value: 2, unit: 'mol' }, initialPressure: { value: 100, unit: 'Pa' }, initialVolume: { value: 0.5, unit: 'm³' },
+    }],
+    ['光的波长λ=500 nm，双缝间距d=1 mm，屏距L=2 m，求相邻亮纹间距。', 'double-slit-interference', {
+      wavelengthNm: { value: 500, unit: 'nm' }, slitSeparationMm: { value: 1, unit: 'mm' }, screenDistanceM: { value: 2, unit: 'm' },
+    }],
+    ['某金属的逸出功W=2 eV，求光电效应的极限频率。', 'photoelectric-threshold', {
+      workFunction: { value: 2, unit: 'eV' },
+    }],
+  ] as const;
+  for (const [text, topic, parameters] of cases) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, topic);
+    assert.deepEqual(result.drafts[0].parameters, parameters);
+  }
+});
+
+test('首批范围之外不误识别为支持题型', async () => {
+  for (const text of [
+    '一定量理想气体n=2 mol，初始压强p0=100 Pa，初始体积V0=0.5 m³，等温压缩至初始体积的三分之一，求末压强。',
+    '一定量理想气体等温膨胀至初始体积的两倍，初始压强p0=100 Pa，求末压强。',
+  ]) {
+    const result = await json(await postJson({ text }));
+    assert.ok(result.ok);
+    assert.equal(result.drafts[0].topic, 'unknown');
+  }
+});
+
 test('折射题：只给出一个折射率时，两个折射率都留空并说明', async () => {
   const response = await postJson({ text: '一束光从空气射入折射率n=1.5的透明介质，入射角为30°，求折射角。' });
   const result = await json(response);
@@ -154,6 +210,17 @@ test('照片多题：三道不同题型的题目各自成稿', async () => {
     'plane-refraction',
   ]);
   assert.deepEqual(result.drafts.map((draft) => draft.id), ['photo-1', 'photo-2', 'photo-3']);
+});
+
+test('照片识别：真实新增题型匀变速运动经 OCR 成稿', async () => {
+  const response = await postPhoto('uniform-accelerated.png');
+  assert.equal(response.status, 200);
+  const result = await json(response);
+  assert.ok(result.ok);
+  assert.equal(result.drafts.length, 1);
+  assert.equal(result.drafts[0].topic, 'uniform-accelerated');
+  assert.equal(result.drafts[0].source, 'photo');
+  assert.equal(result.drafts[0].statement.includes('匀变速'), true);
 });
 
 test('照片失败：空白照片返回结构化错误', async () => {
