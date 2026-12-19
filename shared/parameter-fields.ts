@@ -14,4 +14,8 @@ export const parameterUnits: Record<Topic, Record<string, string>> = {
   'uniform-electric-field': { charge: 'C', mass: 'kg', electricFieldY: 'N/C', speed: 'm/s', duration: 's' },
   'spring-oscillator': { springConstant: 'N/m', mass: 'kg', amplitude: 'm' },
   'inclined-plane': { angle: 'deg', gravity: 'm/s²', duration: 's' },
+  'uniform-circular-motion': { radius: 'm', angularVelocity: 'rad/s', mass: 'kg' },
+  'collision-elastic': { m1: 'kg', m2: 'kg', v1: 'm/s', v2: 'm/s' },
+  'force-composition': { f1: 'N', f2: 'N', angleDeg: 'deg' },
+  'em-combined-field': { charge: 'C', mass: 'kg', electricFieldY: 'N/C', magneticFieldZ: 'T', speed: 'm/s', duration: 's' },
 };

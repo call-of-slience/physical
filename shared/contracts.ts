@@ -11,7 +11,11 @@ export type Topic =
   | 'uniform-linear'
   | 'uniform-electric-field'
   | 'spring-oscillator'
-  | 'inclined-plane';
+  | 'inclined-plane'
+  | 'uniform-circular-motion'
+  | 'collision-elastic'
+  | 'force-composition'
+  | 'em-combined-field';
 
 export interface Quantity {
   value: number;
