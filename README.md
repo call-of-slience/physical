@@ -1,6 +1,6 @@
 # 物理随手解
 
-移动端网页应用。上传题图或输入文字，核对条件后查看解题步骤和场景。当前支持 21 类题。本地 Node.js 服务处理照片识别，具体题型和支持范围见 [共享接口](shared/README.md)。
+移动端网页应用。上传题图或输入文字，核对条件后查看解题步骤和场景。当前支持 25 类题，具体范围见[共享接口](shared/README.md)。
 
 使用 Node.js 22.18 或更新版本。在项目根目录安装并启动：
 
@@ -15,6 +15,8 @@ node --env-file-if-exists=.env server.ts
 ```
 
 在浏览器打开 `http://127.0.0.1:4174`。可用 `HOST` 和 `PORT` 环境变量修改监听地址与端口。手机上验证 PWA 安装和离线访问时，请使用 HTTPS 提供服务。
+
+首页的「试试轻杆分裂题」可演示从最高点下摆、脱杆、触地、反弹和分裂。核对页的数值可留空。结果页展示精确公式、下摆侧视图和分裂俯视图，点击步骤可切换并标出相关曲线。「恢复原题」会恢复未填的量。见[推导与手算验收](solver/design/rod-release-composite.md)。
 
 ## AI 识题配置
 
@@ -40,6 +42,6 @@ npm.cmd --prefix web test
 npm.cmd --prefix web test -- --config playwright.integration.config.ts
 ```
 
-如果使用已安装的 Chrome，可将 `PHYSICAL_BROWSER_CHANNEL` 设置为 `chrome`。集成测试使用 Pixel 7 视口和模拟拍照效果的题图，经过真实 OCR、HTTP 接口和物理求解器。
+如果使用已安装的 Chrome，可将 `PHYSICAL_BROWSER_CHANNEL` 设置为 `chrome`。集成测试使用 Pixel 7 视口，经过真实 OCR、HTTP 接口和物理求解器。可用 `PHYSICAL_ROD_PHOTO` 指定本机的轻杆分裂题图，复现上传、核对、查看公式、联动曲线、调参和恢复。
 
 `physics-core` 来自 [PhysVis](https://github.com/zhangjszs/physical-modelvis)，基于上游 `ea21f5e52a9564aa365321f0a7f4b633c3079398`。MIT 许可及原始与过滤后提交的映射保存在 `physics-core/`。

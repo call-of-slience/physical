@@ -46,6 +46,8 @@ npm --prefix solver test         # 只跑测试
 | `single-slit` 单缝衍射 | `single-slit` | 第一级暗纹角和屏上暗纹位置 |
 | `vertical-circle-rod` 轻杆竖直圆周 | `vertical-circle` (`modelType: rod`) | 通过最高点后的速率与带符号杆力 |
 | `vertical-circle-rope` 轻绳竖直圆周 | `vertical-circle` (`modelType: rope`) | 绳保持绷紧通过最高点后的速率与拉力 |
+| `rod-release` 轻杆脱离 | 杆力过零条件与 `projectile` | 首次触地速率、夹角正切和侧视轨迹 |
+| `rod-release-split` 轻杆脱离、反弹与分裂 | `rod-release` 的前半段、动量守恒与 `projectile` | 释放能量、最小能量、等时落点间距和俯视轨迹 |
 
 - 平抛、磁场与匀速圆周运动各调用 core 两次：第一次取得落地时间或周期，第二次以该时长重新采样，使轨迹恰好铺满落地前或一整圈。
 - 入射角的有效上限是 89°，与 core 的 `refraction` 模型一致；90° 是沿界面传播的掠射，不属于射向界面的入射。
